@@ -37,6 +37,18 @@
 #include <EmexToolchain/ETVirtualMachine/E64MMIOBus.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/controller/apic.h>
 
+#define EMEX64_MASK_ROM_SIZE 0x00040000ULL
+
+static inline Boolean emex64_mask_rom_overlaps(UInt64 addr,
+                                               UInt64 len)
+{
+    if(len == 0)
+    {
+        return false;
+    }
+    return addr < EMEX64_MASK_ROM_SIZE;
+}
+
 static void emex64_ktext_clear(emex64_ktext_store_t *store)
 {
     for(UInt64 i = 0; store->index != NULL && i < store->pages; i++)
@@ -415,7 +427,10 @@ static inline Boolean emex64_mmu_access_pte(E64Memory memory,
         case kE64MemoryActionTypeRead:
         case kE64MemoryActionTypeExecute:
             mmu_flags |= kE64MMUPTAccessed;
-            *(lookup.pte) = (*(lookup.pte) & ~EMEX64_MEMORY_MMU_MASK_FLAGS) | mmu_flags;
+            if(likely(!emex64_mask_rom_overlaps(pt_addr, EMEX64_PAGE_SIZE)))
+            {
+                *(lookup.pte) = (*(lookup.pte) & ~EMEX64_MEMORY_MMU_MASK_FLAGS) | mmu_flags;
+            }
     }
 
     *oaddr = physaddr;
@@ -539,7 +554,7 @@ void *E64MemoryMapPhysical(E64MemoryRef memoryRef,
         return NULL;
     }
 
-    if(forWrite && emex64_ktrr_overlaps(memory, paddr, len))
+    if(forWrite && (emex64_mask_rom_overlaps(paddr, len) || emex64_ktrr_overlaps(memory, paddr, len)))
     {
         return NULL;
     }
@@ -552,8 +567,8 @@ void *E64MemoryMapPhysical(E64MemoryRef memoryRef,
     return memory->memory + paddr;
 }
 
-Boolean E64MemoryLoadImage(E64MemoryRef memoryRef,
-                           EFFileRef fileRef)
+Boolean E64MemoryLoadMaskROMImage(E64MemoryRef memoryRef,
+                                  EFFileRef fileRef)
 {
     E64Memory memory = (E64MemoryRef)memoryRef;
     if(memory == NULL)
@@ -569,7 +584,8 @@ Boolean E64MemoryLoadImage(E64MemoryRef memoryRef,
     }
 
     EFIndex imageLength = EFFileHandleGetLength(fileHandle);
-    if(imageLength > (EFIndex)memory->memory_size)
+    if(imageLength > (EFIndex)memory->memory_size ||
+       imageLength >= 0x0003FFFF)
     {
         diag_error(NULL, "firmware image is too large");
         return false;
@@ -616,7 +632,7 @@ EF_HIDDEN void __E64MemoryReset(E64MemoryRef memoryRef)
     }
     if(memory->image != NULL)
     {
-        E64MemoryLoadImage(memoryRef, memory->image);
+        E64MemoryLoadMaskROMImage(memoryRef, memory->image);
     }
 
     memory->ktrr_base = 0;
@@ -698,7 +714,7 @@ Boolean E64MemoryAction(E64MemoryRef memoryRef,
             }
             return true;
         case kE64MemoryActionTypeWrite:
-            if(unlikely(emex64_ktrr_overlaps(memory, addr, size)))
+            if(unlikely(emex64_mask_rom_overlaps(addr, size) || emex64_ktrr_overlaps(memory, addr, size)))
             {
                 return false;
             }
@@ -943,6 +959,11 @@ rw_fastpath:
                 }
                 return;
             case kE64MemoryActionTypeWrite:
+                if(unlikely(emex64_mask_rom_overlaps(addr, size)))
+                {
+                    emex64_memory_fault(core, kE64ExceptionBadAccess, addr, actionType);
+                    return;
+                }
                 if(unlikely(emex64_ktrr_overlaps(memory, addr, size)))
                 {
                     emex64_memory_fault(core, kE64ExceptionKTRRViolation, addr, actionType);
@@ -1176,7 +1197,7 @@ EF_HIDDEN void *__E64MemoryCoreMap(E64MemoryRef memoryRef,
 
         if(actionType == kE64MemoryActionTypeWrite)
         {
-            if(emex64_ktrr_overlaps(memory, addr, size))
+            if(emex64_mask_rom_overlaps(addr, size) || emex64_ktrr_overlaps(memory, addr, size))
             {
                 return NULL;
             }
@@ -1215,7 +1236,7 @@ EF_HIDDEN void *__E64MemoryCoreMap(E64MemoryRef memoryRef,
 
         if(actionType == kE64MemoryActionTypeWrite)
         {
-            if(emex64_ktrr_overlaps(memory, paddr, chunk))
+            if(emex64_mask_rom_overlaps(paddr, chunk) || emex64_ktrr_overlaps(memory, paddr, chunk))
             {
                 return NULL;
             }

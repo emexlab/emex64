@@ -51,7 +51,7 @@ UInt64 E64MemoryGetSize(E64MemoryRef memoryRef);
 struct emex64_snoop *E64MemoryGetSnoop(E64MemoryRef memoryRef);
 Boolean E64MemoryAccessIsWithinBounds(E64MemoryRef memoryRef, UInt64 address, UInt64 size);
 
-Boolean E64MemoryLoadImage(E64MemoryRef memoryRef, EFFileRef fileRef);
+Boolean E64MemoryLoadMaskROMImage(E64MemoryRef memoryRef, EFFileRef fileRef);
 
 void *E64MemoryMapPhysical(E64MemoryRef memoryRef, UInt64 paddr, UInt64 len, Boolean forWrite);
 Boolean E64MemoryAction(E64MemoryRef memoryRef, UInt64 addr, EFSize size, UInt64 *value, E64MemoryActionType actionType);
