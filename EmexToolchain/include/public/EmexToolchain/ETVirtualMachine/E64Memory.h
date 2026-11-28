@@ -58,4 +58,8 @@ Boolean E64MemoryAction(E64MemoryRef memoryRef, UInt64 addr, EFSize size, UInt64
 
 UInt8 *E64MemoryGetRAM(E64MemoryRef memoryRef);
 
+void E64MemorySetDRAMEnabled(E64MemoryRef memoryRef, Boolean enabled);
+Boolean E64MemoryIsDRAMEnabled(E64MemoryRef memoryRef);
+UInt64 E64MemoryGetDRAMSize(E64MemoryRef memoryRef);
+
 #endif /* E64MEMORY_H */

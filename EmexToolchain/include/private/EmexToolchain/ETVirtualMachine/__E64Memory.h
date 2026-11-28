@@ -37,6 +37,8 @@ typedef struct E64Memory {
 
     emex64_snoop_t snoop;
     EFFileRef image;
+
+    Boolean dram_enabled;
 } *E64Memory;
 
 typedef EFObjectRef E64MemoryRef;

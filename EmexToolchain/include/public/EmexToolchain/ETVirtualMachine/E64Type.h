@@ -588,4 +588,9 @@ typedef enum: UInt8 {
     kE64MemoryActionTypeExecute =       kE64MMUPTExec,
 } E64MemoryActionType;
 
+#define EMEX64_MASK_ROM_SIZE    0x00040000ULL
+#define EMEX64_SRAM_BASE        0x00040000ULL
+#define EMEX64_SRAM_SIZE        0x003C0000ULL
+#define EMEX64_DRAM_BASE        0x00400000ULL
+
 #endif /* E64TYPE_H */

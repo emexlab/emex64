@@ -49,6 +49,22 @@ static inline Boolean emex64_mask_rom_overlaps(UInt64 addr,
     return addr < EMEX64_MASK_ROM_SIZE;
 }
 
+static inline Boolean emex64_phys_range_valid(E64Memory memory,
+                                              UInt64 addr,
+                                              UInt64 len)
+{
+    UInt64 addr_end = addr + len;
+    if(addr > addr_end || memory->memory_size < addr_end)
+    {
+        return false;
+    }
+    if(!memory->dram_enabled && addr_end > EMEX64_DRAM_BASE)
+    {
+        return false;
+    }
+    return true;
+}
+
 static void emex64_ktext_clear(emex64_ktext_store_t *store)
 {
     for(UInt64 i = 0; store->index != NULL && i < store->pages; i++)
@@ -146,7 +162,14 @@ E64MemoryRef E64MemoryCreate(EFAllocatorRef allocatorRef,
         return NULL;
     }
 
-    memory->memory_size = EMEX64_PAGE_ROUND_UP(size);
+    UInt64 dram_size = EMEX64_PAGE_ROUND_UP(size);
+    if(dram_size < size || dram_size > UINT64_MAX - EMEX64_DRAM_BASE)
+    {
+        return NULL;
+    }
+
+    memory->dram_enabled = false;
+    memory->memory_size = EMEX64_DRAM_BASE + dram_size;
     memory->memory = mmap(NULL, memory->memory_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if(memory->memory == MAP_FAILED)
     {
@@ -293,12 +316,7 @@ Boolean E64MemoryAccessIsWithinBounds(E64MemoryRef memoryRef,
         return false;
     }
 
-    UInt64 addr_end = address + size;
-    if(address > addr_end || memory->memory_size < addr_end)
-    {
-        return false;
-    }
-    return true;
+    return emex64_phys_range_valid(memory, address, size);
 }
 
 static inline emex64_mmu_entry_lookup_t emex64_mmu_lookup_pte(E64Memory memory,
@@ -313,7 +331,8 @@ static inline emex64_mmu_entry_lookup_t emex64_mmu_lookup_pte(E64Memory memory,
      * can be even a table.
      */
     pt_addr = EMEX64_PAGE_ROUND_DOWN(pt_addr);
-    if(unlikely(!EMEX64_IN_PHYS_MEMORY(pt_addr, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size)))
+    if(unlikely(!emex64_phys_range_valid(memory, pt_addr, EMEX64_PAGE_SIZE) ||
+                !EMEX64_IN_PHYS_MEMORY(pt_addr, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size)))
     {
         return (emex64_mmu_entry_lookup_t){ .fail = true, .pte = NULL };
     }
@@ -354,7 +373,7 @@ static inline Boolean emex64_mmu_access_ptd(E64Memory memory,
 
     UInt64 pfn = (*(lookup.pte) & EMEX64_MEMORY_MMU_MASK_PFN) >> 8;
     UInt64 physaddr = EMEX64_PAGE_ROUND_DOWN(pfn << 13);
-    if(unlikely(!EMEX64_IN_PHYS_MEMORY(physaddr, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size)))
+    if(unlikely(!emex64_phys_range_valid(memory, physaddr, EMEX64_PAGE_SIZE) || !EMEX64_IN_PHYS_MEMORY(physaddr, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size)))
     {
         return false;
     }
@@ -414,7 +433,8 @@ static inline Boolean emex64_mmu_access_pte(E64Memory memory,
             *mmio_access = (mmu_flags & kE64MMUPTMMIO);
         }
     }
-    else if(unlikely(!EMEX64_IN_PHYS_MEMORY(physaddr, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size)))
+    else if(unlikely(!emex64_phys_range_valid(memory, physaddr, EMEX64_PAGE_SIZE) ||
+                     !EMEX64_IN_PHYS_MEMORY(physaddr, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size)))
     {
         return false;
     }
@@ -533,7 +553,7 @@ EF_HIDDEN Boolean __E64MemoryCoreTranslate(E64MemoryRef memoryRef,
     if(!core->cr_state.crptb.enabled || core->in_interrupt)
     {
         *paddr = vaddr;
-        return vaddr < memory->memory_size;
+        return emex64_phys_range_valid(memory, vaddr, 1);
     }
     return emex64_mmu_translate(memory, core, vaddr, actionType, paddr);
 }
@@ -555,6 +575,11 @@ void *E64MemoryMapPhysical(E64MemoryRef memoryRef,
     }
 
     if(forWrite && (emex64_mask_rom_overlaps(paddr, len) || emex64_ktrr_overlaps(memory, paddr, len)))
+    {
+        return NULL;
+    }
+
+    if(!emex64_phys_range_valid(memory, paddr, len))
     {
         return NULL;
     }
@@ -584,8 +609,7 @@ Boolean E64MemoryLoadMaskROMImage(E64MemoryRef memoryRef,
     }
 
     EFIndex imageLength = EFFileHandleGetLength(fileHandle);
-    if(imageLength > (EFIndex)memory->memory_size ||
-       imageLength >= 0x0003FFFF)
+    if(imageLength < 0 || (UInt64)imageLength > memory->memory_size || (UInt64)imageLength > EMEX64_MASK_ROM_SIZE)
     {
         diag_error(NULL, "firmware image is too large");
         return false;
@@ -625,6 +649,8 @@ EF_HIDDEN void __E64MemoryReset(E64MemoryRef memoryRef)
     {
         return;
     }
+
+    memory->dram_enabled = false;
 
     if(mmap(memory->memory, memory->memory_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED)
     {
@@ -1141,7 +1167,8 @@ EF_HIDDEN Boolean __E64MemoryCoreWatchPage(E64MemoryRef memoryRef,
     for(int level = 0; level < 4; level++)
     {
         table = EMEX64_PAGE_ROUND_DOWN(table);
-        if(!EMEX64_IN_PHYS_MEMORY(table, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size))
+        if(!emex64_phys_range_valid(memory, table, EMEX64_PAGE_SIZE) ||
+           !EMEX64_IN_PHYS_MEMORY(table, EMEX64_PAGE_SIZE, memory->memory, memory->memory_size))
         {
             return false;
         }
@@ -1262,4 +1289,33 @@ EF_HIDDEN void *__E64MemoryCoreMap(E64MemoryRef memoryRef,
     }
 
     return memory->memory + first_paddr;
+}
+
+void E64MemorySetDRAMEnabled(E64MemoryRef memoryRef,
+                             Boolean enabled)
+{
+    E64Memory memory = (E64MemoryRef)memoryRef;
+    if(memory == NULL)
+    {
+        return;
+    }
+    memory->dram_enabled = enabled;
+    __atomic_fetch_add(&memory->snoop.tlb_epoch, 1, __ATOMIC_ACQ_REL);
+    __atomic_fetch_add(&memory->snoop.map_seq, 1, __ATOMIC_ACQ_REL);
+}
+
+Boolean E64MemoryIsDRAMEnabled(E64MemoryRef memoryRef)
+{
+    E64Memory memory = (E64MemoryRef)memoryRef;
+    return memory != NULL ? memory->dram_enabled : false;
+}
+
+UInt64 E64MemoryGetDRAMSize(E64MemoryRef memoryRef)
+{
+    E64Memory memory = (E64MemoryRef)memoryRef;
+    if(memory == NULL || memory->memory_size <= EMEX64_DRAM_BASE)
+    {
+        return 0;
+    }
+    return memory->memory_size - EMEX64_DRAM_BASE;
 }
