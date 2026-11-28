@@ -406,7 +406,7 @@ SInt32 main(SInt32 argc, char *argv[])
     {
         EFAUTOREL EFStringRef firmwareImagePathStr = EFStringCreateWithCString(kEFAllocatorDefault, firmware_image_path, kEFStringEncodingUTF8);
         EFAUTOREL EFFileRef file = EFFileCreateWithPath(kEFAllocatorDefault, EFFilePolicyInData, firmwareImagePathStr);
-        if(file == NULL || !E64MemoryLoadImage(memory, file))
+        if(file == NULL || !E64MemoryLoadMaskROMImage(memory, file))
         {
             diag_error(NULL, "failed to load firmware image");
             return 1;
