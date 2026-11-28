@@ -21,27 +21,129 @@
 
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
+#include <EmexToolchain/ETVirtualMachine/E64Memory.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/controller/mem.h>
+
+static void emex64_mc_write_dram_ctrl(E64MemoryRef memoryRef,
+                                      UInt64 val)
+{
+    E64Memory memory = (E64Memory)memoryRef;
+    if(memory == NULL || memory->dram_locked)
+    {
+        return;
+    }
+
+    memory->dram_ctrl = val;
+    memory->dram_status &= ~EMEX64_MC_ERR_MASK;
+
+    if(!(val & EMEX64_MC_CTRL_PWR_EN))
+    {
+        memory->dram_status = 0;
+        memory->dram_eye = 0;
+        E64MemorySetDRAMEnabled(memoryRef, false);
+        return;
+    }
+    memory->dram_status |= EMEX64_MC_STAT_PWR_OK;
+
+    if(!(val & EMEX64_MC_CTRL_PLL_EN))
+    {
+        memory->dram_status &= ~(EMEX64_MC_STAT_PLL_LOCKED | EMEX64_MC_STAT_ZQ_DONE | EMEX64_MC_STAT_TRAIN_DONE | EMEX64_MC_STAT_READY);
+        memory->dram_eye = 0;
+        E64MemorySetDRAMEnabled(memoryRef, false);
+        return;
+    }
+    memory->dram_status |= EMEX64_MC_STAT_PLL_LOCKED;
+
+    if(val & EMEX64_MC_CTRL_ZQ_CAL)
+    {
+        memory->dram_status |= EMEX64_MC_STAT_ZQ_DONE;
+    }
+
+    if(val & EMEX64_MC_CTRL_EYE_TRAIN)
+    {
+        if(!(memory->dram_status & EMEX64_MC_STAT_ZQ_DONE))
+        {
+            memory->dram_status |= EMEX64_MC_ERR_SEQUENCE;
+            return;
+        }
+
+        UInt8 tcl = (UInt8)(memory->dram_timing & 0xFF);
+        UInt8 trcd = (UInt8)((memory->dram_timing >> 8) & 0xFF);
+        UInt8 trp = (UInt8)((memory->dram_timing >> 16) & 0xFF);
+        UInt8 tras = (UInt8)((memory->dram_timing >> 24) & 0xFF);
+        if(tcl < 4 || trcd < 4 || trp < 4 || tras < (tcl + trcd))
+        {
+            memory->dram_status |= EMEX64_MC_ERR_BAD_TIMING;
+            return;
+        }
+
+        if(memory->dram_pattern == 0 || memory->dram_pattern == ~0ULL)
+        {
+            memory->dram_status |= EMEX64_MC_ERR_BAD_PATTERN;
+            return;
+        }
+
+        UInt32 taps = (0x1EU << 24) | (0x20U << 16) | (0x1FU << 8) | 0x21U;
+        UInt32 sig = (UInt32)((memory->dram_pattern ^ (memory->dram_pattern >> 32)) * 0x9E3779B1U);
+        memory->dram_eye = ((UInt64)taps << 32) | sig;
+        memory->dram_status |= EMEX64_MC_STAT_TRAIN_DONE;
+    }
+
+    if(val & EMEX64_MC_CTRL_DRAM_EN)
+    {
+        if(!(memory->dram_status & EMEX64_MC_STAT_TRAIN_DONE))
+        {
+            memory->dram_status |= EMEX64_MC_ERR_SEQUENCE;
+            return;
+        }
+        memory->dram_status |= EMEX64_MC_STAT_READY;
+        E64MemorySetDRAMEnabled(memoryRef, true);
+    }
+    else
+    {
+        memory->dram_status &= ~EMEX64_MC_STAT_READY;
+        E64MemorySetDRAMEnabled(memoryRef, false);
+    }
+}
 
 UInt64 emex64_mc_read(E64CoreRef core,
                       void *device,
                       UInt64 offset,
                       EFSize size)
 {
-    if(offset == EMEX64_MC_REG_SIZE)
+    E64Memory memory = (E64Memory)core->machine->memory;
+    if(memory == NULL)
     {
-        return E64MemoryGetSize(core->machine->memory);
-    }
-    else if(offset == EMEX64_MC_REG_KTRR_SIZE)
-    {
-        return E64MemoryGetKTRRSize(core->machine->memory);
-    }
-    else if(offset == EMEX64_MC_REG_KTRR_BASE)
-    {
-        return E64MemoryGetKTRRBase(core->machine->memory);
+        return 0;
     }
 
-    return E64MemoryIsKTRRLocked(core->machine->memory);
+    switch(offset)
+    {
+        case EMEX64_MC_REG_SIZE:
+            return E64MemoryGetDRAMSize(core->machine->memory);
+        case EMEX64_MC_REG_KTRR_SIZE:
+            return E64MemoryGetKTRRSize(core->machine->memory);
+        case EMEX64_MC_REG_KTRR_LOCKED:
+            return E64MemoryIsKTRRLocked(core->machine->memory);
+        case EMEX64_MC_REG_KTRR_BASE:
+            return E64MemoryGetKTRRBase(core->machine->memory);
+        case EMEX64_MC_REG_DRAM_BASE:
+            return EMEX64_DRAM_BASE;
+        case EMEX64_MC_REG_DRAM_CTRL:
+            return memory->dram_ctrl;
+        case EMEX64_MC_REG_DRAM_STATUS:
+            return memory->dram_status;
+        case EMEX64_MC_REG_DRAM_TIMING:
+            return memory->dram_timing;
+        case EMEX64_MC_REG_DRAM_PATTERN:
+            return memory->dram_pattern;
+        case EMEX64_MC_REG_DRAM_EYE:
+            return memory->dram_eye;
+        case EMEX64_MC_REG_DRAM_LOCK:
+            return memory->dram_locked ? 1ULL : 0ULL;
+        default:
+            return 0;
+    }
 }
 
 void emex64_mc_write(E64CoreRef core,
@@ -50,32 +152,60 @@ void emex64_mc_write(E64CoreRef core,
                      UInt64 value,
                      EFSize size)
 {
-    if(offset == EMEX64_MC_REG_KTRR_SIZE)
+    E64Memory memory = (E64Memory)core->machine->memory;
+    if(memory == NULL)
     {
-        if(!E64MemorySetKTRRSize(core->machine->memory, value))
-        {
-            core->cr_state.crexc.exception = kE64ExceptionKTRRViolation;
-            return;
-        }
-    }
-    else if(offset == EMEX64_MC_REG_KTRR_BASE)
-    {
-        if(!E64MemorySetKTRRBase(core->machine->memory, value))
-        {
-            core->cr_state.crexc.exception = kE64ExceptionKTRRViolation;
-            return;
-        }
-    }
-    else if(offset == EMEX64_MC_REG_KTRR_LOCKED)
-    {
-        if(E64MemoryIsKTRRLocked(core->machine->memory))
-        {
-            core->cr_state.crexc.exception = kE64ExceptionKTRRViolation;
-            return;
-        }
-
-        E64MemoryLockKTRR(core->machine->memory);
+        return;
     }
 
-    return;
+    switch(offset)
+    {
+        case EMEX64_MC_REG_KTRR_SIZE:
+            if(!E64MemorySetKTRRSize(core->machine->memory, value))
+            {
+                core->cr_state.crexc.exception = kE64ExceptionKTRRViolation;
+            }
+            return;
+        case EMEX64_MC_REG_KTRR_BASE:
+            if(!E64MemorySetKTRRBase(core->machine->memory, value))
+            {
+                core->cr_state.crexc.exception = kE64ExceptionKTRRViolation;
+            }
+            return;
+        case EMEX64_MC_REG_KTRR_LOCKED:
+            if(E64MemoryIsKTRRLocked(core->machine->memory))
+            {
+                core->cr_state.crexc.exception = kE64ExceptionKTRRViolation;
+                return;
+            }
+            E64MemoryLockKTRR(core->machine->memory);
+            return;
+        case EMEX64_MC_REG_DRAM_CTRL:
+            emex64_mc_write_dram_ctrl(core->machine->memory, value);
+            return;
+        case EMEX64_MC_REG_DRAM_TIMING:
+            if(!memory->dram_locked)
+            {
+                memory->dram_timing = value;
+                memory->dram_status &= ~(EMEX64_MC_STAT_TRAIN_DONE | EMEX64_MC_STAT_READY);
+                E64MemorySetDRAMEnabled(core->machine->memory, false);
+            }
+            return;
+        case EMEX64_MC_REG_DRAM_PATTERN:
+            if(!memory->dram_locked)
+            {
+                memory->dram_pattern = value;
+                memory->dram_status &= ~(EMEX64_MC_STAT_TRAIN_DONE | EMEX64_MC_STAT_READY);
+                E64MemorySetDRAMEnabled(core->machine->memory, false);
+            }
+            return;
+        case EMEX64_MC_REG_DRAM_LOCK:
+            if(value & 1ULL)
+            {
+                memory->dram_locked = true;
+            }
+            return;
+        default:
+            return;
+    }
 }

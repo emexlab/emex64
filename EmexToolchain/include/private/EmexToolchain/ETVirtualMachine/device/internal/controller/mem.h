@@ -32,6 +32,33 @@
 #define EMEX64_MC_REG_KTRR_LOCKED   0x10
 #define EMEX64_MC_REG_KTRR_BASE     0x18
 
+#define EMEX64_MC_REG_DRAM_BASE     0x20
+#define EMEX64_MC_REG_DRAM_CTRL     0x28
+#define EMEX64_MC_REG_DRAM_STATUS   0x30
+#define EMEX64_MC_REG_DRAM_TIMING   0x38
+#define EMEX64_MC_REG_DRAM_PATTERN  0x40
+#define EMEX64_MC_REG_DRAM_EYE      0x48
+#define EMEX64_MC_REG_DRAM_LOCK     0x50
+
+#define EMEX64_MC_CTRL_PWR_EN       (1ULL << 0)
+#define EMEX64_MC_CTRL_PLL_EN       (1ULL << 1)
+#define EMEX64_MC_CTRL_ZQ_CAL       (1ULL << 2)
+#define EMEX64_MC_CTRL_EYE_TRAIN    (1ULL << 3)
+#define EMEX64_MC_CTRL_DRAM_EN      (1ULL << 4)
+
+#define EMEX64_MC_STAT_PWR_OK       (1ULL << 0)
+#define EMEX64_MC_STAT_PLL_LOCKED   (1ULL << 1)
+#define EMEX64_MC_STAT_ZQ_DONE      (1ULL << 2)
+#define EMEX64_MC_STAT_TRAIN_DONE   (1ULL << 3)
+#define EMEX64_MC_STAT_READY        (1ULL << 4)
+
+#define EMEX64_MC_ERR_SHIFT         8
+#define EMEX64_MC_ERR_MASK          (0xFFULL << EMEX64_MC_ERR_SHIFT)
+#define EMEX64_MC_ERR_NONE          (0ULL << EMEX64_MC_ERR_SHIFT)
+#define EMEX64_MC_ERR_SEQUENCE      (1ULL << EMEX64_MC_ERR_SHIFT)
+#define EMEX64_MC_ERR_BAD_TIMING    (2ULL << EMEX64_MC_ERR_SHIFT)
+#define EMEX64_MC_ERR_BAD_PATTERN   (3ULL << EMEX64_MC_ERR_SHIFT)
+
 typedef struct __E64Core *E64CoreRef;
 
 UInt64 emex64_mc_read(E64CoreRef core, void *device, UInt64 offset, EFSize size);

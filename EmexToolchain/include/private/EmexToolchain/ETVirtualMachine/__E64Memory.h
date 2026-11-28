@@ -39,6 +39,12 @@ typedef struct E64Memory {
     EFFileRef image;
 
     Boolean dram_enabled;
+    Boolean dram_locked;
+    UInt64 dram_ctrl;
+    UInt64 dram_status;
+    UInt64 dram_timing;
+    UInt64 dram_pattern;
+    UInt64 dram_eye;
 } *E64Memory;
 
 typedef EFObjectRef E64MemoryRef;
