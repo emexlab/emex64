@@ -25,7 +25,7 @@
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/base.h>
 
-#define EMEX64_MC_SIZE              0x20
+#define EMEX64_MC_SIZE              0x58
 
 #define EMEX64_MC_REG_SIZE          0x00
 #define EMEX64_MC_REG_KTRR_SIZE     0x08
