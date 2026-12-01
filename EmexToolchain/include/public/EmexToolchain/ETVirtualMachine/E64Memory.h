@@ -31,6 +31,15 @@
 #include <EmexToolchain/ETVirtualMachine/__E64Memory.h>
 #else
 #include <EmexToolchain/ETVirtualMachine/E64Type.h>
+
+typedef struct __attribute__((packed)) {
+    UInt32 type;
+    UInt32 seq;
+    UInt8 ep;
+    UInt8 status;
+    UInt16 flags;
+    UInt32 length;
+} udc_wire_hdr_t;
 #endif /* ET_PRIVATE */
 
 typedef EFObjectRef E64MemoryRef;

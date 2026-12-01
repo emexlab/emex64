@@ -74,5 +74,6 @@ typedef struct {
 } E64DisplayFrame;
 
 Boolean E64MachineGetDisplayFrame(E64MachineRef machineRef, E64DisplayFrame *frame);
+void E64MachineSendUDCWire(E64MachineRef machineRef, const udc_wire_hdr_t *hdr, const UInt8 *payload);
 
 #endif /* E64MACHINE_H */

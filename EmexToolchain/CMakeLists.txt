@@ -118,6 +118,7 @@ add_library(EmexToolchain ${LIB_TYPE}
             src/ETVirtualMachine/device/board/display.c
             src/ETVirtualMachine/device/board/uart.c
             src/ETVirtualMachine/device/board/rtc.c
+            src/ETVirtualMachine/device/board/udc.c
 
             ### PCIe devices
             src/ETVirtualMachine/device/board/pcie/pcie.c

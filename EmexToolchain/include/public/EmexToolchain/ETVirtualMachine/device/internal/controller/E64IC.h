@@ -41,6 +41,7 @@
 /* board devices */
 #define EMEX64_IRQ_UART             5
 #define EMEX64_IRQ_8042             6   /* emex8042 MMIO chip fires interrupt when device gets plugged in for example */
+#define EMEX64_IRQ_UDC              7
 
 /* PCIe interrupt lines */
 #define EMEX64_IRQ_PCIE_BASE        16

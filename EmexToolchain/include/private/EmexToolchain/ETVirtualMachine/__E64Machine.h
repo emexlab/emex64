@@ -39,6 +39,7 @@
 #include <EmexToolchain/ETVirtualMachine/device/board/pcie/gpu.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/pcie/net.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/pcie/sb16.h>
+#include <EmexToolchain/ETVirtualMachine/device/board/udc.h>
 
 #define E64_MACHINE_MAX_CORES 16
 
@@ -78,6 +79,7 @@ typedef struct __E64Machine {
     emex64_gpu_t *gpu;
     emex64_net_t *net;
     emex64_sb16_t *sb16;
+    emex64_udc_t *udc;
     struct emex64_nvram *nvram;
     Boolean embedded;
 

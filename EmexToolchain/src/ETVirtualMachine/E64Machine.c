@@ -98,6 +98,10 @@ static void __E64MachineDeinit(EFObjectRef machineRef)
     {
         emex64_pcie_dealloc(machine->pcie);
     }
+    if(machine->udc != NULL)
+    {
+        emex64_udc_dealloc(machine->udc);
+    }
 }
 
 static EFClassDefinitionV4 E64MachineClass = {
@@ -252,6 +256,12 @@ E64MachineRef E64MachineCreateWithOptions(EFAllocatorRef allocatorRef,
         return NULL;
     }
 
+    machine->udc = emex64_udc_alloc((E64MachineRef)machine, EMEX64_UDC_BASE);
+    if(machine->udc == NULL)
+    {
+        return NULL;
+    }
+
     for(UInt8 i = 0; i < options.usbDiskCount && i < E64_MACHINE_MAX_USB_DISKS; i++)
     {
         emex64_usb_device_t *disk = emex64_usb_msc_alloc(options.usbDisks[i].path, options.usbDisks[i].readOnly, i);
@@ -362,6 +372,7 @@ void __E64MachineResetHardware(__E64Machine machine)
     emex64_nvme_reset(machine->nvme);
     emex64_usb_reset(machine->usb);
     emex64_gpu_reset(machine->gpu);
+    emex64_udc_reset(machine->udc);
 
     /* resetting memory */
     __E64MMIOBusReset(machine->mmioBus);
@@ -584,4 +595,16 @@ Boolean E64MachineGetDisplayFrame(E64MachineRef machineRef,
     }
 
     return true;
+}
+
+void E64MachineSendUDCWire(E64MachineRef machineRef,
+                           const udc_wire_hdr_t *hdr,
+                           const UInt8 *payload)
+{
+    __E64Machine machine = (__E64Machine)machineRef;
+    if(machine == NULL || machine->udc == NULL || hdr == NULL)
+    {
+        return;
+    }
+    emex64_udc_receive_wire(machine->udc, hdr, payload);
 }
