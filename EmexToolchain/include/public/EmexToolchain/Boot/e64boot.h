@@ -44,7 +44,7 @@ struct e64_boot_header {
 };
 
 #define E64BOOT_INFO_MAGIC      0x4F464E4934364545ULL
-#define E64BOOT_INFO_VERSION    5
+#define E64BOOT_INFO_VERSION    6
 #define E64BOOT_INFO_CMDLINE_SIZE 296
 
 #define E64BOOT_DEVICE_SATA     0
@@ -85,6 +85,10 @@ struct e64_boot_info {
     uint64_t efi_mmap_desc_size;
     uint64_t efi_mmap_desc_version;
     char cmdline[E64BOOT_INFO_CMDLINE_SIZE];    /* added to the kernel's own */
+
+    /* version 6: ramdisk support */
+    uint64_t ramdisk_base;
+    uint64_t ramdisk_size;
 };
 
 #define GPT_SIGNATURE           "EFI PART"
