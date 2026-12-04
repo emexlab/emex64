@@ -711,3 +711,19 @@ let Predicates = [HasFPU] in {
     def : Pat<(i64 (fp_to_sint_sat f32:$a, i64)), (FCVTIS FPR:$a)>;
     def : Pat<(i64 (fp_to_uint_sat f32:$a, i64)), (FCVTUS FPR:$a)>;
 }
+
+//===----------------------------------------------------------------------===//
+// ISA v25 (Cryptographic instructions)
+//===----------------------------------------------------------------------===//
+
+let mayLoad = 1, mayStore = 1, hasSideEffects = 1 in
+{
+    def KECCAKF1600 : E64Inst<
+        0x9A,
+        1,
+        (outs),
+        (ins GPR:$state),
+        "keccakf1600 $state",
+        []
+    >;
+}

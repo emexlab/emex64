@@ -31,6 +31,7 @@ class Emex64Subtarget : public Emex64GenSubtargetInfo
     bool HasISA21 = false;
     bool HasISA22 = false;
     bool HasISA23 = false;
+    bool HasISA25 = false;
     bool HasPAuth = false;
     
     Emex64InstrInfo InstrInfo;
@@ -78,6 +79,11 @@ public:
     bool hasISA23() const
     {
         return HasISA23;
+    }
+
+    bool hasISA25() const
+    {
+        return HasISA25;
     }
     
     const Emex64InstrInfo *getInstrInfo() const override

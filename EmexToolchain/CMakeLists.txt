@@ -100,6 +100,7 @@ add_library(EmexToolchain ${LIB_TYPE}
         src/ETVirtualMachine/instruction/alu.c
         src/ETVirtualMachine/instruction/ctrl.c
         src/ETVirtualMachine/instruction/fpu.c
+        src/ETVirtualMachine/instruction/crypto.c
 
         ## Devices
 

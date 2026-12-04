@@ -167,7 +167,6 @@ index db7893c54..2d43b3eeb 100644
    case llvm::Triple::loongarch64:
      AddLoongArchTargetArgs(Args, CmdArgs);
 diff --git a/clang/lib/Driver/ToolChains/CommonArgs.cpp b/clang/lib/Driver/ToolChains/CommonArgs.cpp
-index 08c06951..18780fe0 100644
 --- a/clang/lib/Driver/ToolChains/CommonArgs.cpp
 +++ b/clang/lib/Driver/ToolChains/CommonArgs.cpp
 @@ -585,6 +585,8 @@ void tools::AddLinkerInputs(const ToolChain &TC, const InputInfoList &Inputs,
@@ -179,7 +178,7 @@ index 08c06951..18780fe0 100644
    case llvm::Triple::x86:
      if (T.isOSIAMCU())
        return "elf_iamcu";
-@@ -758,6 +760,36 @@ std::string tools::getCPUName(const Driver &D, const ArgList &Args,
+@@ -758,6 +760,38 @@ std::string tools::getCPUName(const Driver &D, const ArgList &Args,
        return A->getValue();
      return "";
  
@@ -195,11 +194,13 @@ index 08c06951..18780fe0 100644
 +                          .Case("la64-v21", "emex64-v21")
 +                          .Case("la64-v22", "emex64-v22")
 +                          .Case("la64-v23", "emex64-v23")
++                          .Case("la64-v25", "emex64-v25")
 +                          .Case("la64e-v19", "emex64e")
 +                          .Case("la64e-v20", "emex64e-v20")
 +                          .Case("la64e-v21", "emex64e-v21")
 +                          .Case("la64e-v22", "emex64e-v22")
 +                          .Case("la64e-v23", "emex64e-v23")
++                          .Case("la64e-v25", "emex64e-v25")
 +                          .Default("");
 +      if(CPU.empty())
 +      {
@@ -216,7 +217,7 @@ index 08c06951..18780fe0 100644
    case llvm::Triple::m68k:
      return m68k::getM68kTargetCPU(Args);
  
-@@ -930,6 +960,12 @@ void tools::getTargetFeatures(const Driver &D, const llvm::Triple &Triple,
+@@ -930,6 +962,12 @@ void tools::getTargetFeatures(const Driver &D, const llvm::Triple &Triple,
    case llvm::Triple::loongarch64:
      loongarch::getLoongArchTargetFeatures(D, Triple, Args, Features);
      break;

@@ -120,6 +120,9 @@ inline const Emex64OpcodeInfo &getEmex64OpcodeInfo(unsigned Op)
 
         /* ISA v23 */
         {"brk", 1, -1},
+
+        /* ISA v25 */
+        {"keccakf1600", 1, -1},
     };
     return Table[Op & 0xFF];
 }

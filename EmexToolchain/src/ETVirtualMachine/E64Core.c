@@ -36,6 +36,7 @@
 #include <EmexToolchain/ETVirtualMachine/instruction/alu.h>
 #include <EmexToolchain/ETVirtualMachine/instruction/ctrl.h>
 #include <EmexToolchain/ETVirtualMachine/instruction/fpu.h>
+#include <EmexToolchain/ETVirtualMachine/instruction/crypto.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/display.h>
 #include <EmexToolchain/Support/bitbolt.h>
 #include <EmexToolchain/Support/likely.h>
@@ -233,6 +234,9 @@ const emex64_opfunc_entry_t kE64OpfuncTable[] = {
 
     /* ISA v23 (debugging update) */
     [kE64OpcodeBRK] = { .func = E64BRK, .minargs = 1, .maxargs = 1, .argmask = 0b00000000000000000000000000000000, .isa = 23 },
+
+    /* ISA v25 (crypto update) */
+    [kE64OpcodeKECCAKF1600] = { .func = E64KECCAKF1600, .minargs = 1, .maxargs = 1, .argmask = 0b10000000000000000000000000000000, .isa = 25 },
 };
 
 static const UInt8 kImmBits[] = {

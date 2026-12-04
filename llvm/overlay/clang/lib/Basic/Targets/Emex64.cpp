@@ -76,13 +76,13 @@ void Emex64TargetInfo::getTargetDefines(const LangOptions &Opts,
 bool Emex64TargetInfo::isValidCPUName(StringRef Name) const
 {
     return llvm::StringSwitch<bool>(Name)
-        .Cases({"generic", "emex64-v17", "emex64-v18", "emex64-v19", "emex64-v20", "emex64-v21", "emex64-v22", "emex64-v23", "emex64e", "emex64e-v20", "emex64e-v21", "emex64e-v22", "emex64e-v23"}, true)
+        .Cases({"generic", "emex64-v17", "emex64-v18", "emex64-v19", "emex64-v20", "emex64-v21", "emex64-v22", "emex64-v23", "emex64-v25", "emex64e", "emex64e-v20", "emex64e-v21", "emex64e-v22", "emex64e-v23", "emex64e-v25"}, true)
         .Default(false);
 }
 
 void Emex64TargetInfo::fillValidCPUList(SmallVectorImpl<StringRef> &Values) const
 {
-    Values.append({"generic", "emex64-v17", "emex64-v18", "emex64-v19", "emex64-v20", "emex64-v21", "emex64-v22", "emex64-v23", "emex64e", "emex64e-v20", "emex64e-v21", "emex64e-v22", "emex64e-v23"});
+    Values.append({"generic", "emex64-v17", "emex64-v18", "emex64-v19", "emex64-v20", "emex64-v21", "emex64-v22", "emex64-v23", "emex64-v25", "emex64e", "emex64e-v20", "emex64e-v21", "emex64e-v22", "emex64e-v23"});
 }
 
 bool Emex64TargetInfo::setCPU(StringRef Name)
@@ -100,7 +100,8 @@ bool Emex64TargetInfo::initFeatureMap(llvm::StringMap<bool> &Features,
                                       StringRef CPU, const std::vector<std::string> &FeaturesVec) const
 {
     bool Generic = CPU.empty() || CPU == "generic";
-    bool V23 = Generic || CPU == "emex64-v23" || CPU == "emex64e-v23";
+    bool V25 = Generic || CPU == "emex64-v25" || CPU == "emex64e-v25";
+    bool V23 = V25 || CPU == "emex64-v23" || CPU == "emex64e-v23";
     bool V22 = V23 || CPU == "emex64-v22" || CPU == "emex64e-v22";
     bool V21 = V22 || CPU == "emex64-v21" || CPU == "emex64e-v21";
     bool V20 = V21 || CPU == "emex64-v20" || CPU == "emex64e-v20";
@@ -110,6 +111,7 @@ bool Emex64TargetInfo::initFeatureMap(llvm::StringMap<bool> &Features,
     Features["isa21"] = V21;
     Features["isa22"] = V22;
     Features["isa23"] = V23;
+    Features["isa25"] = V25;
     Features["pauth"] = Generic || CPU == "emex64e" || CPU == "emex64e-v20" || CPU == "emex64e-v21" || CPU == "emex64e-v22";
     return TargetInfo::initFeatureMap(Features, Diags, CPU, FeaturesVec);
 }

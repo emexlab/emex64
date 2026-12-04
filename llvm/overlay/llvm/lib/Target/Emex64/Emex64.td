@@ -33,6 +33,9 @@ def HasISA22 : Predicate<"Subtarget->hasISA22()">, AssemblerPredicate<(all_of Fe
 def FeatureISA23 : SubtargetFeature<"isa23", "HasISA23", "true", "ISA v23: brk", [FeatureISA22]>;
 def HasISA23 : Predicate<"Subtarget->hasISA23()">, AssemblerPredicate<(all_of FeatureISA23), "isa23">;
 
+def FeatureISA25 : SubtargetFeature<"isa25", "HasISA25", "true","ISA v25: cryptographic instructions",[FeatureISA23]>;
+def HasISA25 : Predicate<"Subtarget->hasISA25()">, AssemblerPredicate<(all_of FeatureISA25), "isa25">;
+
 include "Emex64RegisterInfo.td"
 include "Emex64CallingConv.td"
 include "Emex64InstrInfo.td"
@@ -55,7 +58,7 @@ def Emex64AsmWriter : AsmWriter
 // Processors
 //===----------------------------------------------------------------------===//
 
-def : ProcessorModel<"generic", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeaturePAuth]>;
+def : ProcessorModel<"generic", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23, FeatureISA25, FeaturePAuth]>;
 def : ProcessorModel<"emex64-v17", NoSchedModel, []>;
 def : ProcessorModel<"emex64-v18", NoSchedModel, [FeatureFPU]>;
 def : ProcessorModel<"emex64-v19", NoSchedModel, [FeatureFPU, FeatureISA19]>;
@@ -68,6 +71,8 @@ def : ProcessorModel<"emex64-v22", NoSchedModel, [FeatureFPU, FeatureISA19, Feat
 def : ProcessorModel<"emex64e-v22", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeaturePAuth]>;
 def : ProcessorModel<"emex64-v23", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23]>;
 def : ProcessorModel<"emex64e-v23", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23, FeaturePAuth]>;
+def : ProcessorModel<"emex64-v25", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23, FeatureISA25]>;
+def : ProcessorModel<"emex64e-v25", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23, FeatureISA25, FeaturePAuth]>;
 
 def Emex64 : Target {
     let InstructionSet = Emex64InstrInfo;

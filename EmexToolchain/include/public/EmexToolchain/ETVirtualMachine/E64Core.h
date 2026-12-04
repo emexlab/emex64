@@ -30,8 +30,8 @@
 #endif /* ET_PRIVATE */
 
 #define E64VM_ISA_MIN_VERSION   17
-#define E64VM_ISA_MAX_VERSION   24
-#define E64VM_CPU_MODEL         2400
+#define E64VM_ISA_MAX_VERSION   25
+#define E64VM_CPU_MODEL         2500
 
 typedef struct __E64Core *E64CoreRef;
 typedef struct __E64Machine *E64MachineRef;
