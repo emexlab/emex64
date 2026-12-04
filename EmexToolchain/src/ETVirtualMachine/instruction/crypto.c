@@ -138,7 +138,7 @@ void E64KECCAKF1600(__E64Core core)
     UInt64 addr = *(core->op.param[0]);
     UInt64 state[25];
 
-    if(unlikely(!__E64MemoryCoreCopyIn(core->machine->memory, core, state, addr, sizeof(state), kE64MemoryActionTypeRead)))
+    if(unlikely(!__E64MemoryCoreCopyIn(core->machine->memory, core, (UInt8*)state, addr, sizeof(state), kE64MemoryActionTypeRead)))
     {
         return;
     }
@@ -159,7 +159,7 @@ void E64KECCAKF1600(__E64Core core)
     }
 #endif
 
-    if(unlikely(!__E64MemoryCoreCopyOut(core->machine->memory, core, addr, state, sizeof(state))))
+    if(unlikely(!__E64MemoryCoreCopyOut(core->machine->memory, core, addr, (UInt8*)state, sizeof(state))))
     {
         return;
     }
