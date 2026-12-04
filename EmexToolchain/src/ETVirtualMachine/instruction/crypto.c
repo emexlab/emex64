@@ -134,16 +134,29 @@ void E64KECCAKF1600(__E64Core core)
     UInt64 addr = *(core->op.param[0]);
     UInt64 state[25];
 
-    void *src = __E64MemoryCoreMap(core->machine->memory, core, addr, sizeof(state), kE64MemoryActionTypeRead);
-    void *dst = __E64MemoryCoreMap(core->machine->memory, core, addr, sizeof(state), kE64MemoryActionTypeWrite);
-
-    if(unlikely(src == NULL || dst == NULL))
+    if(unlikely(!__E64MemoryCoreCopyIn(core->machine->memory, core, state, addr, sizeof(state), kE64MemoryActionTypeRead)))
     {
-        core->cr_state.crexc.exception = kE64ExceptionBadAccess;
         return;
     }
 
-    memcpy(state, src, sizeof(state));
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    for(unsigned i = 0; i < 25; i++)
+    {
+        state[i] = __builtin_bswap64(state[i]);
+    }
+#endif
+
     keccakf1600(state);
-    memcpy(dst, state, sizeof(state));
+
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    for(unsigned i = 0; i < 25; i++)
+    {
+        state[i] = __builtin_bswap64(state[i]);
+    }
+#endif
+
+    if(unlikely(!__E64MemoryCoreCopyOut(core->machine->memory, core, addr, state, sizeof(state))))
+    {
+        return;
+    }
 }

@@ -1113,6 +1113,80 @@ EF_HIDDEN Boolean __E64MemoryCoreCopyIn(E64MemoryRef memoryRef,
     return true;
 }
 
+EF_HIDDEN Boolean __E64MemoryCoreCopyOut(E64MemoryRef memoryRef,
+                                         E64CoreRef core,
+                                         UInt64 addr,
+                                         const UInt8 *src,
+                                         EFSize len)
+{
+    E64Memory memory = (E64MemoryRef)memoryRef;
+    if(memory == NULL || len < 0)
+    {
+        return false;
+    }
+    if(len == 0)
+    {
+        return true;
+    }
+
+    if(unlikely(emex64_instruction_faulted(core)))
+    {
+        return false;
+    }
+
+    UInt64 last = addr + (UInt64)len - 1;
+    if(unlikely(last < addr || (last >> 53)))
+    {
+        emex64_memory_fault(core, kE64ExceptionBadAccess, addr, kE64MemoryActionTypeWrite);
+        return false;
+    }
+
+    Boolean paging = core->cr_state.crptb.enabled && !core->in_interrupt;
+
+    while(len > 0)
+    {
+        UInt64 paddr = addr;
+        EFSize chunk = len;
+
+        if(paging)
+        {
+            if(unlikely(!emex64_mmu_translate(memory, core, addr, kE64MemoryActionTypeWrite, &paddr)))
+            {
+                emex64_memory_fault(core, kE64ExceptionPageFault, addr, kE64MemoryActionTypeWrite);
+                return false;
+            }
+
+            EFSize page_left = (EFSize)(EMEX64_PAGE_SIZE - (addr & EMEX64_PAGE_MASK));
+            if(chunk > page_left)
+            {
+                chunk = page_left;
+            }
+        }
+
+        if(unlikely(!E64MemoryAccessIsWithinBounds(memoryRef, paddr, chunk)) ||
+           unlikely(emex64_mask_rom_overlaps(paddr, chunk)))
+        {
+            emex64_memory_fault(core, kE64ExceptionBadAccess, addr, kE64MemoryActionTypeWrite);
+            return false;
+        }
+
+        if(unlikely(emex64_ktrr_overlaps(memory, paddr, chunk)))
+        {
+            emex64_memory_fault(core, kE64ExceptionKTRRViolation, addr, kE64MemoryActionTypeWrite);
+            return false;
+        }
+
+        memcpy(&memory->memory[paddr], src, chunk);
+        emex64_snoop_write(&memory->snoop, paddr, chunk);
+
+        src += chunk;
+        addr += chunk;
+        len -= chunk;
+    }
+
+    return true;
+}
+
 EF_HIDDEN Boolean __E64MemoryCoreProbe(E64MemoryRef memoryRef,
                                        E64CoreRef core,
                                        UInt64 addr,

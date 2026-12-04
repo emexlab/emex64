@@ -51,6 +51,7 @@ typedef EFObjectRef E64MemoryRef;
 
 void __E64MemoryCoreAction(E64MemoryRef memoryRef, E64CoreRef core, UInt64 addr, EFSize size, UInt64 *value, E64MemoryActionType actionType);
 Boolean __E64MemoryCoreCopyIn(E64MemoryRef memoryRef, E64CoreRef core, UInt8 *dst, UInt64 addr, EFSize len, E64MemoryActionType actionType);
+Boolean __E64MemoryCoreCopyOut(E64MemoryRef memoryRef, E64CoreRef core, UInt64 addr, const UInt8 *src, EFSize len);
 
 void *__E64MemoryCoreMap(E64MemoryRef memoryRef, E64CoreRef core, UInt64 addr, EFSize size, E64MemoryActionType actionType);
 Boolean __E64MemoryCoreProbe(E64MemoryRef memoryRef, E64CoreRef core, UInt64 addr, UInt64 len, E64MemoryActionType actionType);
