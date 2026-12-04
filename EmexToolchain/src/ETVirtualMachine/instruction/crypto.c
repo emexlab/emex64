@@ -57,7 +57,11 @@ static const uint64_t round_constants[24] = {
 static inline uint64_t rol(uint64_t v,
                            unsigned n)
 {
+#if __has_builtin(__builtin_rotateleft64)
     return __builtin_rotateleft64(v, n);
+#else
+    return (v << (n & 63)) | (v >> (-n & 63));
+#endif /* __has_builtin(__builtin_rotateleft64) */
 }
 
 static inline void keccakf1600(uint64_t a[25])
