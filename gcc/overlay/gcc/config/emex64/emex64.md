@@ -136,7 +136,7 @@
 	(plus:DI (match_operand:DI 1 "register_operand" "r")
 		 (match_operand:DI 2 "emex64_tpoff_operand" "")))]
   ""
-  "add\t%0, %1, %2")
+  "add\t%0, %S1%2")
 
 ;; TLS general dynamic: the argument of __tls_get_addr
 (define_insn "emex64_load_tlsgd"
@@ -154,7 +154,7 @@
 	(zero_extend:HSD (match_operand:QHS 1 "nonimmediate_operand" "r,m")))]
   "GET_MODE_SIZE (<QHS:MODE>mode) < GET_MODE_SIZE (<HSD:MODE>mode)"
   "@
-   and\t%0, %1, <QHS:mask>
+   * return REGNO (operands[0]) == REGNO (operands[1]) ? \"and\\t%0, <QHS:mask>\" : \"and\\t%0, %1, <QHS:mask>\";
    ld<QHS:ldst>\t%0, %1")
 
 (define_insn "extend<QHS:mode><HSD:mode>2"
@@ -178,9 +178,16 @@
 		 (match_operand:DI 2 "emex64_arith_operand" "r,n")))]
   ""
 {
+  if (REGNO (operands[0]) == REGNO (operands[1]) && CONST_INT_P (operands[2]))
+    {
+      if (INTVAL (operands[2]) == 1)
+	return "inc\t%0";
+      if (INTVAL (operands[2]) == -1)
+	return "dec\t%0";
+    }
   if (emex64_neg_imm_p (operands[2]))
-    return "sub\t%0, %1, %N2";
-  return "add\t%0, %1, %2";
+    return "sub\t%0, %S1%N2";
+  return "add\t%0, %C1%T2";
 })
 
 (define_insn "subdi3"
@@ -189,23 +196,35 @@
 		  (match_operand:DI 2 "emex64_arith_operand" "r,n,r")))]
   ""
 {
+  if (REG_P (operands[1]) && REGNO (operands[0]) == REGNO (operands[1])
+      && CONST_INT_P (operands[2]))
+    {
+      if (INTVAL (operands[2]) == 1)
+	return "dec\t%0";
+      if (INTVAL (operands[2]) == -1)
+	return "inc\t%0";
+    }
   if (emex64_neg_imm_p (operands[2]))
-    return "add\t%0, %1, %N2";
-  return "sub\t%0, %1, %2";
+    return "add\t%0, %S1%N2";
+  return "sub\t%0, %S1%2";
 })
 
 (define_insn "negdi2"
   [(set (match_operand:DI 0 "register_operand" "=r")
 	(neg:DI (match_operand:DI 1 "register_operand" "r")))]
   ""
-  "sub\t%0, 0, %1")
+{
+  if (REGNO (operands[0]) == REGNO (operands[1]))
+    return "neg\t%0";
+  return "sub\t%0, 0, %1";
+})
 
 (define_insn "muldi3"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
 	(mult:DI (match_operand:DI 1 "register_operand" "%r,r")
 		 (match_operand:DI 2 "emex64_arith_operand" "r,n")))]
   ""
-  "mul\t%0, %1, %2")
+  "mul\t%0, %C1%T2")
 
 (define_code_iterator any_div [div udiv umod])
 (define_code_attr div_insn [(div "idiv") (udiv "div") (umod "mod")])
@@ -216,7 +235,7 @@
 	(any_div:DI (match_operand:DI 1 "emex64_arith_operand" "r,r,n")
 		    (match_operand:DI 2 "emex64_arith_operand" "r,n,r")))]
   ""
-  "<div_insn>\t%0, %1, %2")
+  "<div_insn>\t%0, %S1%2")
 
 (define_code_iterator any_logic [and ior xor])
 (define_code_attr logic_insn [(and "and") (ior "or") (xor "xor")])
@@ -226,13 +245,22 @@
 	(any_logic:DI (match_operand:DI 1 "register_operand" "%r,r")
 		      (match_operand:DI 2 "emex64_arith_operand" "r,n")))]
   ""
-  "<logic_insn>\t%0, %1, %2")
+  "<logic_insn>\t%0, %C1%T2")
 
 (define_insn "one_cmpldi2"
   [(set (match_operand:DI 0 "register_operand" "=r")
 	(not:DI (match_operand:DI 1 "register_operand" "0")))]
   ""
   "not\t%0")
+
+(define_insn "*emex64_list"
+  [(match_parallel 0 "emex64_list_operation"
+     [(set (match_operand:DI 1 "register_operand" "=r")
+	   (match_operand:DI 2 "emex64_list_source" ""))])]
+  "reload_completed"
+{
+  return emex64_output_list (operands);
+})
 
 (define_code_iterator any_shift [ashift ashiftrt lshiftrt])
 (define_code_attr shift_insn [(ashift "shl") (ashiftrt "sar") (lshiftrt "shr")])
@@ -243,7 +271,7 @@
 	(any_shift:DI (match_operand:DI 1 "emex64_arith_operand" "r,r,n")
 		      (match_operand:DI 2 "emex64_arith_operand" "r,n,r")))]
   ""
-  "<shift_insn>\t%0, %1, %2")
+  "<shift_insn>\t%0, %S1%2")
 
 (define_insn "rotrdi3"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -284,19 +312,19 @@
   [(set (match_operand:DI 0 "register_operand" "=r")
 	(clz:DI (match_operand:DI 1 "register_operand" "r")))]
   "TARGET_ISA19"
-  "clz\t%0, %1")
+  "clz\t%0%U1")
 
 (define_insn "ctzdi2"
   [(set (match_operand:DI 0 "register_operand" "=r")
 	(ctz:DI (match_operand:DI 1 "register_operand" "r")))]
   "TARGET_ISA19"
-  "ctz\t%0, %1")
+  "ctz\t%0%U1")
 
 (define_insn "popcountdi2"
   [(set (match_operand:DI 0 "register_operand" "=r")
 	(popcount:DI (match_operand:DI 1 "register_operand" "r")))]
   "TARGET_ISA19"
-  "popcnt\t%0, %1")
+  "popcnt\t%0%U1")
 
 (define_insn "smuldi3_highpart"
   [(set (match_operand:DI 0 "register_operand" "=r")
@@ -306,7 +334,7 @@
 		     (sign_extend:TI (match_operand:DI 2 "register_operand" "r")))
 	    (const_int 64))))]
   "TARGET_ISA19"
-  "mulh\t%0, %1, %2")
+  "mulh\t%0, %C1%T2")
 
 (define_insn "umuldi3_highpart"
   [(set (match_operand:DI 0 "register_operand" "=r")
@@ -316,7 +344,7 @@
 		     (zero_extend:TI (match_operand:DI 2 "register_operand" "r")))
 	    (const_int 64))))]
   "TARGET_ISA19"
-  "umulh\t%0, %1, %2")
+  "umulh\t%0, %C1%T2")
 
 (define_expand "<u>mulditi3"
   [(set (match_operand:TI 0 "register_operand")
@@ -358,8 +386,8 @@
   "TARGET_ISA21"
 {
   if (<dw_op:CODE> == PLUS && emex64_dw_neg_imm_p (operands[2]))
-    return "<dwi>subd\t%0, %1, %n2";
-  return "<dwi><dw_insn>d\t%0, %1, %d2";
+    return "<dwi>subd\t%0, %S1%n2";
+  return "<dwi><dw_insn>d\t%0, %S1%d2";
 })
 
 ;; a 64-bit operation with its high half masked off
@@ -372,8 +400,8 @@
   "TARGET_ISA21"
 {
   if (<dw_op:CODE> == PLUS && emex64_dw_neg_imm_p (operands[2]))
-    return "subd\t%0, %1, %n2";
-  return "<dw_insn>d\t%0, %1, %d2";
+    return "subd\t%0, %S1%n2";
+  return "<dw_insn>d\t%0, %S1%d2";
 })
 
 ;; a 64-bit operation whose low half is sign extended
@@ -386,8 +414,8 @@
   "TARGET_ISA21"
 {
   if (<dw_op:CODE> == PLUS && emex64_dw_neg_imm_p (operands[2]))
-    return "isubd\t%0, %1, %n2";
-  return "i<dw_insn>d\t%0, %1, %d2";
+    return "isubd\t%0, %S1%n2";
+  return "i<dw_insn>d\t%0, %S1%d2";
 })
 
 ;; shift left
@@ -397,7 +425,7 @@
 	  (ashift:SI (match_operand:SI 1 "register_operand" "r,r")
 		     (match_operand:SD 2 "emex64_arith_operand" "r,n"))))]
   "TARGET_ISA21"
-  "<dwi>shld\t%0, %1, %2")
+  "<dwi>shld\t%0, %S1%2")
 
 (define_insn "*shld_and"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -406,7 +434,7 @@
 		     (match_operand:DI 2 "emex64_arith_operand" "r,n"))
 	  (const_int 4294967295)))]
   "TARGET_ISA21"
-  "shld\t%0, %1, %2")
+  "shld\t%0, %S1%2")
 
 (define_insn "*ishld_subreg"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -415,7 +443,7 @@
 	    (ashift:DI (match_operand:DI 1 "register_operand" "r,r")
 		       (match_operand:DI 2 "emex64_arith_operand" "r,n")) 0)))]
   "TARGET_ISA21"
-  "ishld\t%0, %1, %2")
+  "ishld\t%0, %S1%2")
 
 ;; shift right: of the zero extended (shrd) or sign extended (sard) int
 (define_insn "*shrd_<mode>"
@@ -424,7 +452,7 @@
 	  (lshiftrt:SI (match_operand:SI 1 "register_operand" "r,r")
 		       (match_operand:SD 2 "emex64_arith_operand" "r,n"))))]
   "TARGET_ISA21"
-  "shrd\t%0, %1, %2")
+  "shrd\t%0, %S1%2")
 
 (define_insn "*shrd_zext"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -432,7 +460,7 @@
 	  (zero_extend:DI (match_operand:SI 1 "register_operand" "r,r"))
 	  (match_operand:DI 2 "emex64_arith_operand" "r,n")))]
   "TARGET_ISA21"
-  "shrd\t%0, %1, %2")
+  "shrd\t%0, %S1%2")
 
 (define_insn "*sard_<mode>"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -440,7 +468,7 @@
 	  (ashiftrt:SI (match_operand:SI 1 "register_operand" "r,r")
 		       (match_operand:SD 2 "emex64_arith_operand" "r,n"))))]
   "TARGET_ISA21"
-  "sard\t%0, %1, %2")
+  "sard\t%0, %S1%2")
 
 (define_insn "*sard_sext"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -448,7 +476,7 @@
 	  (sign_extend:DI (match_operand:SI 1 "register_operand" "r,r"))
 	  (match_operand:DI 2 "emex64_arith_operand" "r,n")))]
   "TARGET_ISA21"
-  "sard\t%0, %1, %2")
+  "sard\t%0, %S1%2")
 
 ;; division: of two zero extended ints the 64-bit result is the 32-bit one;
 ;; of two sign extended ones it is not (the smallest by -1), so idivd is
@@ -462,7 +490,7 @@
 	  (zero_extend:DI (match_operand:SI 1 "register_operand" "r"))
 	  (zero_extend:DI (match_operand:SI 2 "register_operand" "r"))))]
   "TARGET_ISA21"
-  "<dw_udiv_insn>\t%0, %1, %2")
+  "<dw_udiv_insn>\t%0, %S1%2")
 
 (define_insn "*<dw_udiv_insn>"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -470,7 +498,7 @@
 	  (dw_udiv:SI (match_operand:SI 1 "register_operand" "r,r")
 		      (match_operand:SI 2 "emex64_arith_operand" "r,n"))))]
   "TARGET_ISA21"
-  "<dw_udiv_insn>\t%0, %1, %d2")
+  "<dw_udiv_insn>\t%0, %S1%d2")
 
 (define_insn "*idivd"
   [(set (match_operand:DI 0 "register_operand" "=r,r")
@@ -478,7 +506,7 @@
 	  (div:SI (match_operand:SI 1 "register_operand" "r,r")
 		  (match_operand:SI 2 "emex64_arith_operand" "r,n"))))]
   "TARGET_ISA21"
-  "idivd\t%0, %1, %d2")
+  "idivd\t%0, %S1%d2")
 
 ;; 128-bit add and subtract: C clear, then adc/sbb on each half
 (define_insn "addti3"
@@ -512,7 +540,7 @@
 	(fbinop:ANYF (match_operand:ANYF 1 "register_operand" "f")
 		     (match_operand:ANYF 2 "register_operand" "f")))]
   "TARGET_HARD_FLOAT"
-  "<fbin_insn><fs>\t%0, %1, %2")
+  "<fbin_insn><fs>\t%0, %S1%2")
 
 (define_insn "fmin<mode>3"
   [(set (match_operand:ANYF 0 "register_operand" "=f")
@@ -520,7 +548,7 @@
 		      (match_operand:ANYF 2 "register_operand" "f")]
 		     UNSPEC_FMIN))]
   "TARGET_HARD_FLOAT"
-  "fmin<fs>\t%0, %1, %2")
+  "fmin<fs>\t%0, %S1%2")
 
 (define_insn "fmax<mode>3"
   [(set (match_operand:ANYF 0 "register_operand" "=f")
@@ -528,7 +556,7 @@
 		      (match_operand:ANYF 2 "register_operand" "f")]
 		     UNSPEC_FMAX))]
   "TARGET_HARD_FLOAT"
-  "fmax<fs>\t%0, %1, %2")
+  "fmax<fs>\t%0, %S1%2")
 
 (define_insn "fma<mode>4"
   [(set (match_operand:ANYF 0 "register_operand" "=f")
@@ -545,7 +573,7 @@
   [(set (match_operand:ANYF 0 "register_operand" "=f")
 	(funop:ANYF (match_operand:ANYF 1 "register_operand" "f")))]
   "TARGET_HARD_FLOAT"
-  "<fun_insn><fs>\t%0, %1")
+  "<fun_insn><fs>\t%0%U1")
 
 (define_insn "extendsfdf2"
   [(set (match_operand:DF 0 "register_operand" "=f")
@@ -963,7 +991,7 @@
   [(set (match_operand:DI 0 "register_operand" "=r")
 	(unspec:DI [(match_operand:DI 1 "register_operand" "r")] UNSPEC_XPAC))]
   "TARGET_PAUTH"
-  "xpac\t%0, %1")
+  "xpac\t%0%U1")
 
 ;; __builtin_eh_return: the handler is in the return address slot, the
 ;; stack adjustment (from the CFA) in er5.  Load the target's fp from its
@@ -992,6 +1020,11 @@
   [(const_int 0)]
   ""
   "nop")
+
+(define_insn "trap"
+  [(trap_if (const_int 1) (const_int 0))]
+  "TARGET_ISA23"
+  "brk\t1")
 
 ;; -------------------------------------------------------------------------
 ;; Block operations: cpym (memcpy), movm (memmove), setm (memset)

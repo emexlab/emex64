@@ -55,3 +55,11 @@
 ;; operands swapped)
 (define_predicate "emex64_int_comparison_operator"
   (match_code "eq,ne,lt,ge,gt,le,ltu,geu,gtu,leu"))
+
+(define_predicate "emex64_list_operation"
+  (and (match_code "parallel")
+       (match_test "emex64_list_operation_p (op)")))
+
+;; what one register of such a list is set to
+(define_predicate "emex64_list_source"
+  (match_code "plus,neg,not,const_int"))

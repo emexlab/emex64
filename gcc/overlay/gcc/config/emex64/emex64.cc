@@ -1330,18 +1330,212 @@ static bool emex64_fold_call_arguments(rtx_insn *call)
     return true;
 }
 
+#define EMEX64_LIST_MAX 8
+
+enum emex64_list_kind
+{
+    EMEX64_LIST_NONE,
+    EMEX64_LIST_INC,
+    EMEX64_LIST_DEC,
+    EMEX64_LIST_NEG,
+    EMEX64_LIST_NOT,
+    EMEX64_LIST_CLR
+};
+
+static int emex64_list_kind_of(rtx set)
+{
+    if(GET_CODE(set) != SET)
+    {
+        return EMEX64_LIST_NONE;
+    }
+
+    rtx dst = SET_DEST(set);
+    rtx src = SET_SRC(set);
+    if(!REG_P(dst) || GET_MODE(dst) != DImode || REGNO(dst) >= FIRST_PSEUDO_REGISTER || REGNO(dst) == SP_REGNUM || REGNO_REG_CLASS(REGNO(dst)) != GENERAL_REGS)
+    {
+        return EMEX64_LIST_NONE;
+    }
+
+    if(src == const0_rtx)
+    {
+        return EMEX64_LIST_CLR;
+    }
+    if(GET_CODE(src) == PLUS && rtx_equal_p(XEXP(src, 0), dst) && CONST_INT_P(XEXP(src, 1)))
+    {
+        return INTVAL(XEXP(src, 1)) == 1 ? EMEX64_LIST_INC : INTVAL(XEXP(src, 1)) == -1 ? EMEX64_LIST_DEC : EMEX64_LIST_NONE;
+    }
+    if(GET_CODE(src) == NEG && rtx_equal_p(XEXP(src, 0), dst))
+    {
+        return EMEX64_LIST_NEG;
+    }
+    if(GET_CODE(src) == NOT && rtx_equal_p(XEXP(src, 0), dst))
+    {
+        return EMEX64_LIST_NOT;
+    }
+    return EMEX64_LIST_NONE;
+}
+
+bool emex64_list_operation_p(rtx op)
+{
+    if(GET_CODE(op) != PARALLEL)
+    {
+        return false;
+    }
+
+    int n = XVECLEN(op, 0);
+    if(n < 2 || n > EMEX64_LIST_MAX)
+    {
+        return false;
+    }
+
+    int kind = emex64_list_kind_of(XVECEXP(op, 0, 0));
+    if(kind == EMEX64_LIST_NONE)
+    {
+        return false;
+    }
+    for(int i = 1; i < n; i++)
+    {
+        rtx set = XVECEXP(op, 0, i);
+        if(emex64_list_kind_of(set) != kind)
+        {
+            return false;
+        }
+        for(int j = 0; j < i; j++)
+        {
+            if(REGNO(SET_DEST(XVECEXP(op, 0, j))) == REGNO(SET_DEST(set)))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+const char *emex64_output_list(rtx *operands)
+{
+    static const char *const names[] = { "", "inc", "dec", "neg", "not", "clr" };
+    rtx list = operands[0];
+
+    fprintf(asm_out_file, "\t%s\t", names[emex64_list_kind_of(XVECEXP(list, 0, 0))]);
+    for(int i = 0; i < XVECLEN(list, 0); i++)
+    {
+        fprintf(asm_out_file, "%s%s", i ? ", " : "", reg_names[REGNO(SET_DEST(XVECEXP(list, 0, i)))]);
+    }
+    fputc('\n', asm_out_file);
+    return "";
+}
+
+static int emex64_list_insn(rtx_insn *insn)
+{
+    if(!NONJUMP_INSN_P(insn) || RTX_FRAME_RELATED_P(insn))
+    {
+        return EMEX64_LIST_NONE;
+    }
+    return emex64_list_kind_of(PATTERN(insn));
+}
+
+static bool emex64_list_skips(rtx_insn *insn)
+{
+    if(DEBUG_INSN_P(insn))
+    {
+        return true;
+    }
+    if(!NOTE_P(insn))
+    {
+        return false;
+    }
+    switch(NOTE_KIND(insn))
+    {
+        case NOTE_INSN_DELETED:
+        case NOTE_INSN_VAR_LOCATION:
+        case NOTE_INSN_BEGIN_STMT:
+        case NOTE_INSN_INLINE_ENTRY:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void emex64_join_lists(void)
+{
+    rtx_insn *next;
+    for(rtx_insn *insn = get_insns(); insn; insn = next)
+    {
+        next = NEXT_INSN(insn);
+        int kind = emex64_list_insn(insn);
+        if(kind == EMEX64_LIST_NONE)
+        {
+            continue;
+        }
+
+        rtx_insn *run[EMEX64_LIST_MAX];
+        int n = 0;
+        run[n++] = insn;
+        rtx_insn *scan = next;
+        while(n < EMEX64_LIST_MAX)
+        {
+            while(scan && emex64_list_skips(scan))
+            {
+                scan = NEXT_INSN(scan);
+            }
+            if(!scan || emex64_list_insn(scan) != kind)
+            {
+                break;
+            }
+
+            bool again = false;
+            for(int i = 0; i < n; i++)
+            {
+                again |= REGNO(SET_DEST(PATTERN(run[i]))) == REGNO(SET_DEST(PATTERN(scan)));
+            }
+            if(again)
+            {
+                break;
+            }
+            run[n++] = scan;
+            scan = NEXT_INSN(scan);
+        }
+        if(n < 2)
+        {
+            continue;
+        }
+
+        rtvec sets = rtvec_alloc(n);
+        for(int i = 0; i < n; i++)
+        {
+            RTVEC_ELT(sets, i) = copy_rtx(PATTERN(run[i]));
+        }
+        rtx_insn *list = emit_insn_before_setloc(gen_rtx_PARALLEL(VOIDmode, sets), run[0], INSN_LOCATION(run[0]));
+        if(recog_memoized(list) < 0)
+        {
+            delete_insn(list);
+            continue;
+        }
+
+        next = NEXT_INSN(run[n - 1]);
+        for(int i = 0; i < n; i++)
+        {
+            delete_insn(run[i]);
+        }
+    }
+}
+
 static void emex64_reorg(void)
 {
-    if(!TARGET_ISA22)
+    if(TARGET_ISA22)
     {
-        return;
-    }
-    for(rtx_insn *insn = get_insns(); insn; insn = NEXT_INSN(insn))
-    {
-        if(CALL_P(insn) && !SIBLING_CALL_P(insn))
+        for(rtx_insn *insn = get_insns(); insn; insn = NEXT_INSN(insn))
         {
-            emex64_fold_call_arguments(insn);
+            if(CALL_P(insn) && !SIBLING_CALL_P(insn))
+            {
+                emex64_fold_call_arguments(insn);
+            }
         }
+    }
+
+    if(optimize)
+    {
+        emex64_join_lists();
     }
 }
 
@@ -1693,6 +1887,51 @@ static void emex64_print_operand(FILE *f,
         case 'P':
             emex64_print_symbolic(f, x, "@pcrel");
             return;
+        case 'S':
+        case 'U':
+        case 'C':
+        case 'T':
+        {
+            rtx dst = recog_data.operand[0];
+            bool same = REG_P(x) && REG_P(dst) && REGNO(x) == REGNO(dst);
+            if(code == 'S')
+            {
+                if(!same)
+                {
+                    emex64_print_operand(f, x, 0);
+                    fputs(", ", f);
+                }
+                return;
+            }
+            if(code == 'U')
+            {
+                if(!same)
+                {
+                    fputs(", ", f);
+                    emex64_print_operand(f, x, 0);
+                }
+                return;
+            }
+            rtx other = recog_data.operand[code == 'C' ? 2 : 1];
+            bool other_same = REG_P(other) && REG_P(dst) && REGNO(other) == REGNO(dst);
+            if(code == 'C')
+            {
+                if(!same)
+                {
+                    emex64_print_operand(f, x, 0);
+                    if(!other_same)
+                    {
+                        fputs(", ", f);
+                    }
+                }
+                return;
+            }
+            if(!same || other_same)
+            {
+                emex64_print_operand(f, x, 0);
+            }
+            return;
+        }
         case 0:
             break;
         default:
@@ -1766,13 +2005,17 @@ const char *emex64_output_sign_extend(rtx *operands,
         src = "%0";
     }
     size_t n = strlen(buf);
+
+    bool same = MEM_P(operands[1]) || (REG_P(operands[1]) && REGNO(operands[0]) == REGNO(operands[1]));
+    char from[8];
+    snprintf(from, sizeof from, same ? "" : "%s, ", src);
     if(TARGET_ISA19)
     {
-        snprintf(buf + n, sizeof buf - n, "sext\t%%0, %s, %d", src, bits);
+        snprintf(buf + n, sizeof buf - n, "sext\t%%0, %s%d", from, bits);
     }
     else
     {
-        snprintf(buf + n, sizeof buf - n, "shl\t%%0, %s, %d\n\tsar\t%%0, %%0, %d", src, 64 - bits, 64 - bits);
+        snprintf(buf + n, sizeof buf - n, "shl\t%%0, %s%d\n\tsar\t%%0, %d", from, 64 - bits, 64 - bits);
     }
     return buf;
 }

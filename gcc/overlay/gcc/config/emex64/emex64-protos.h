@@ -35,6 +35,8 @@ extern bool emex64_symbolic_operand_p(rtx);
 extern bool emex64_tls_symbol_p(rtx);
 extern bool emex64_local_symbolic_p(rtx);
 extern bool emex64_tpoff_const_p(rtx);
+extern bool emex64_list_operation_p(rtx);
+extern const char *emex64_output_list(rtx *);
 #endif /* RTX_CODE */
 
 #endif /* GCC_EMEX64_PROTOS_H */

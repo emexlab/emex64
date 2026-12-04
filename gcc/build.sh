@@ -34,10 +34,17 @@ if [ ! -d "$GCC_SRC/gcc" ]; then
     echo "== fetching GCC $TAG"
     git clone --depth 1 --branch "$TAG" https://github.com/gcc-mirror/gcc.git "$GCC_SRC"
 fi
-if [ ! -e "$GCC_SRC/gmp" ]; then
-    echo "== fetching GMP, MPFR and MPC"
-    (cd "$GCC_SRC" && ./contrib/download_prerequisites --no-isl)
+if [ ! -e "$GCC_SRC/isl" ]; then
+    echo "== fetching GMP, MPFR, MPC and ISL"
+    (cd "$GCC_SRC" && ./contrib/download_prerequisites)
 fi
+for d in gmp mpfr mpc isl gettext; do
+    [ -d "$GCC_SRC/$d/" ] || continue
+    find "$GCC_SRC/$d/" \( -name config.sub -o -name configfsf.sub \) -type f |
+    while read -r f; do
+        cmp -s "$GCC_SRC/config.sub" "$f" || cp "$GCC_SRC/config.sub" "$f"
+    done
+done
 
 PATCH_SUM=$(cat "$HERE"/patches/*.patch | cksum | cut -d' ' -f1)
 if [ "$(cat "$GCC_SRC/.emex64-applied" 2>/dev/null)" != "$PATCH_SUM" ]; then
@@ -72,16 +79,20 @@ COMMON="$HOSTOPTS --target=$TARGET --prefix=$PREFIX --with-sysroot=$SYSROOT
     --disable-libsanitizer --disable-libssp --disable-libquadmath
     --disable-libgomp --disable-libitm --disable-libvtv"
 
+# (configured again when the options change, or the libraries in GCC's
+# tree: GCC's configure only finds ISL then)
+IN_TREE=$(cd "$GCC_SRC" && for d in gmp mpfr mpc isl; do if [ -e "$d" ]; then printf '%s ' "$d"; fi; done)
+
 configure() {
     dir=$1
     shift
     mkdir -p "$dir"
-    if [ "$(cat "$dir/.emex64-options" 2>/dev/null)" != "$*" ]; then
+    if [ "$(cat "$dir/.emex64-options" 2>/dev/null)" != "$* in-tree: $IN_TREE" ]; then
         echo "== configuring ($dir)"
         rm -rf "$dir"
         mkdir -p "$dir"
         (cd "$dir" && "$GCC_SRC/configure" "$@")
-        echo "$*" > "$dir/.emex64-options"
+        echo "$* in-tree: $IN_TREE" > "$dir/.emex64-options"
     fi
 }
 
@@ -95,13 +106,6 @@ elif [ "$STAGE" = native ]; then
     [ -n "${DESTDIR:-}" ] || { echo "STAGE=native needs DESTDIR" >&2; exit 1; }
     [ -x "$PREFIX/bin/$TARGET-g++" ] ||
         { echo "no $TARGET-g++ in $PREFIX/bin: build GCC (STAGE=2) first" >&2; exit 1; }
-    for d in gmp mpfr mpc isl gettext; do
-        [ -d "$GCC_SRC/$d/" ] || continue
-        find "$GCC_SRC/$d/" \( -name config.sub -o -name configfsf.sub \) -type f |
-        while read -r f; do
-            cmp -s "$GCC_SRC/config.sub" "$f" || cp "$GCC_SRC/config.sub" "$f"
-        done
-    done
     configure "$GCC_BUILD/native" --build="$(sh "$GCC_SRC/config.guess")" \
         --host=$TARGET --target=$TARGET --prefix=/usr --libexecdir=/usr/lib \
         --with-build-sysroot="$SYSROOT" --enable-languages=c,c++ \
