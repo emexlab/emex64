@@ -211,6 +211,20 @@ typedef enum: UInt8 {
     /* ISA v23 (debugging update) */
     kE64OpcodeBRK =     0b10011001,
 
+    /* ISA v25 (crypto update) */
+    kE64OpcodeKECCAKF1600 = 0b10011010,
+    kE64OpcodeKECCAKA = 0b10011011,
+    kE64OpcodeKECCAKR = 0b10011100,
+    kE64OpcodeSHA256  = 0b10011101,
+    kE64OpcodeSHA512  = 0b10011110,
+    kE64OpcodeAESENC  = 0b10011111,
+    kE64OpcodeAESDEC  = 0b10100000,
+    kE64OpcodeAESKEYGEN = 0b10100001,
+    kE64OpcodeCLMUL   = 0b10100010,
+    kE64OpcodeNTT     = 0b10100011,
+    kE64OpcodeINTT    = 0b10100100,
+    kE64OpcodeMONTMUL = 0b10100101,
+
     kE64OpcodeMAX = kE64OpcodeBRK,
 
     kE64OpcodeInvalid =  0b11111111,
