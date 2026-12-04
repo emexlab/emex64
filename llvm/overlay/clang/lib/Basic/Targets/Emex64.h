@@ -27,6 +27,7 @@ class LLVM_LIBRARY_VISIBILITY Emex64TargetInfo : public TargetInfo
     bool HasISA21 = true;
     bool HasISA22 = true;
     bool HasPAuth = true;
+    bool HasISA23 = true;
 
 public:
     Emex64TargetInfo(const llvm::Triple &Triple, const TargetOptions &);

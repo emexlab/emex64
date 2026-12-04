@@ -47,6 +47,8 @@ private:
     void emitBranchOnCF(const MachineInstr *MI);
     void emitBranch(const MCInst &Inst);
     void emitCallWithArguments(const MachineInstr *MI, unsigned First);
+    void emitRegisterList(const MachineInstr *MI);
+    void emitShortForm(const MCInst &Inst);
 };
 
 } /* namespace */
@@ -173,6 +175,120 @@ void Emex64AsmPrinter::emitCallWithArguments(const MachineInstr *MI,
     EmitToStreamer(*OutStreamer, Raw);
 }
 
+void Emex64AsmPrinter::emitRegisterList(const MachineInstr *MI)
+{
+    MCInst Raw;
+    Raw.setOpcode(Emex64::RAW);
+    Raw.addOperand(MCOperand::createImm(Emex64II::getOpcodeByte(MI->getDesc().TSFlags)));
+    for(const MachineOperand &MO : MI->explicit_operands())
+    {
+        if(MO.isReg())
+        {
+            Raw.addOperand(MCOperand::createImm(Emex64Raw::Value));
+            Raw.addOperand(MCOperand::createReg(MO.getReg()));
+        }
+    }
+    EmitToStreamer(*OutStreamer, Raw);
+}
+
+namespace {
+
+enum ShortForm {
+    NoShortForm,
+    ShortBinary,
+    ShortUnary,
+};
+
+} /* namespace */
+
+static ShortForm shortFormOf(unsigned Op)
+{
+    if((Op >= 0x0F && Op <= 0x14) || (Op >= 0x17 && Op <= 0x1C))
+    {
+        return ShortBinary;
+    }
+    if((Op >= 0x44 && Op <= 0x47) || Op == 0x49 || Op == 0x4A || (Op >= 0x4F && Op <= 0x52) || Op == 0x54 || Op == 0x55)
+    {
+        return ShortBinary;
+    }
+    if(Op == 0x64 || (Op >= 0x69 && Op <= 0x6C) || (Op >= 0x8B && Op <= 0x97))
+    {
+        return ShortBinary;
+    }
+    if(Op == 0x48 || Op == 0x4C || Op == 0x4D || Op == 0x53 || Op == 0x57 || Op == 0x58 || (Op >= 0x66 && Op <= 0x68) || Op == 0x71)
+    {
+        return ShortUnary;
+    }
+    return NoShortForm;
+}
+
+void Emex64AsmPrinter::emitShortForm(const MCInst &Inst)
+{
+    const MCInstrDesc &Desc = TM.getMCInstrInfo()->get(Inst.getOpcode());
+    unsigned Op = Emex64II::getOpcodeByte(Desc.TSFlags);
+    unsigned N = Inst.getNumOperands();
+    ShortForm Form = Inst.getOpcode() == Emex64::RAW ? NoShortForm : shortFormOf(Op);
+
+    if(Form != NoShortForm && (N != Desc.getNumOperands() || N != (Form == ShortBinary ? 3u : 2u) || !Inst.getOperand(0).isReg()))
+    {
+        Form = NoShortForm;
+    }
+    for(unsigned I = 0; Form != NoShortForm && I < N; ++I)
+    {
+        uint8_t Type = Desc.operands()[I].OperandType;
+        if(Desc.getOperandConstraint(I, MCOI::TIED_TO) != -1 || (Type != MCOI::OPERAND_REGISTER && Type != MCOI::OPERAND_IMMEDIATE))
+        {
+            Form = NoShortForm;
+        }
+    }
+
+    int Keep = -1;
+    if(Form == ShortBinary)
+    {
+        MCRegister Dst = Inst.getOperand(0).getReg();
+        const MCOperand &A = Inst.getOperand(1);
+        const MCOperand &B = Inst.getOperand(2);
+        if(A.isReg() && A.getReg() == Dst)
+        {
+            Keep = 2;
+        }
+        else if(Desc.isCommutable() && B.isReg() && B.getReg() == Dst)
+        {
+            Keep = 1;
+        }
+        else
+        {
+            Form = NoShortForm;
+        }
+    }
+    else if(Form == ShortUnary)
+    {
+        const MCOperand &A = Inst.getOperand(1);
+        if(!A.isReg() || A.getReg() != Inst.getOperand(0).getReg())
+        {
+            Form = NoShortForm;
+        }
+    }
+
+    if(Form == NoShortForm)
+    {
+        EmitToStreamer(*OutStreamer, Inst);
+        return;
+    }
+
+    MCInst Raw;
+    Raw.setOpcode(Emex64::RAW);
+    Raw.addOperand(MCOperand::createImm(Op));
+    Raw.addOperand(MCOperand::createImm(Emex64Raw::Value));
+    Raw.addOperand(Inst.getOperand(0));
+    if(Keep >= 0)
+    {
+        Raw.addOperand(MCOperand::createImm(Emex64Raw::Value));
+        Raw.addOperand(Inst.getOperand(Keep));
+    }
+    EmitToStreamer(*OutStreamer, Raw);
+}
+
 void Emex64AsmPrinter::emitInstruction(const MachineInstr *MI)
 {
     Emex64_MC::verifyInstructionPredicates(MI->getOpcode(), getSubtargetInfo().getFeatureBits());
@@ -214,9 +330,16 @@ void Emex64AsmPrinter::emitInstruction(const MachineInstr *MI)
             MCInst Inst;
             Lower.lower(MI, Inst);
             Inst.setOpcode(Opc);
-            EmitToStreamer(*OutStreamer, Inst);
+            emitShortForm(Inst);
             return;
         }
+        case Emex64::NOTv:
+        case Emex64::NEGv:
+        case Emex64::INCv:
+        case Emex64::DECv:
+        case Emex64::CLRv:
+            emitRegisterList(MI);
+            return;
         case Emex64::FENCE:
         {
             MCInst Inst;
@@ -283,7 +406,7 @@ void Emex64AsmPrinter::emitInstruction(const MachineInstr *MI)
             break;
     }
 
-    EmitToStreamer(*OutStreamer, Inst);
+    emitShortForm(Inst);
 }
 
 bool Emex64AsmPrinter::PrintAsmOperand(const MachineInstr *MI,

@@ -22,6 +22,7 @@ add_llvm_target(Emex64CodeGen
     Emex64MCInstLower.cpp
     Emex64RegisterInfo.cpp
     Emex64SelectionDAGInfo.cpp
+    Emex64ShortForms.cpp
     Emex64Subtarget.cpp
     Emex64TargetMachine.cpp
 

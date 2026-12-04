@@ -161,6 +161,15 @@ Emex64TargetLowering::Emex64TargetLowering(const TargetMachine &TM,
         setOperationAction(ISD::FP_TO_UINT_SAT, MVT::i64, Legal);
     }
 
+    if(STI.hasISA23())
+    {
+        setOperationAction(ISD::DEBUGTRAP, MVT::Other, Legal);
+    }
+    else
+    {
+        setOperationAction(ISD::TRAP, MVT::Other, Expand);
+    }
+
     setMaxAtomicSizeInBitsSupported(64);
     setMinCmpXchgSizeInBits(64);
     setOperationAction(ISD::ATOMIC_FENCE, MVT::Other, Legal);

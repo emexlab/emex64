@@ -104,6 +104,7 @@ public:
     void addPreEmitPass2() override
     {
         addPass(createEmex64CallArgumentsPass());
+        addPass(createEmex64ShortFormsPass());
     }
 };
 

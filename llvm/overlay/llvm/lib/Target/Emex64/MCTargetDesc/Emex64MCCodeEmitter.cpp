@@ -255,7 +255,12 @@ void Emex64MCCodeEmitter::encodeRaw(BitStream &BS,
             case Emex64Raw::Value:
             {
                 const MCOperand &MO = MI.getOperand(I++);
-                if((int)Args == Info.TargetArg && !MO.isReg())
+                if(Op == 0x99 && MO.isImm())
+                {
+                    BS.put(Emex64Coding::Imm16, 4);
+                    BS.put(MO.getImm() & 0xFFFF, 16);
+                }
+                else if((int)Args == Info.TargetArg && !MO.isReg())
                 {
                     emitAddr64(BS, MO, Fixups);
                 }
@@ -373,6 +378,11 @@ void Emex64MCCodeEmitter::encodeInstruction(const MCInst &MI,
             {
                 emitAddr64(BS, MO, Fixups);
             }
+        }
+        else if(MI.getOpcode() == Emex64::BRK)
+        {
+            BS.put(Emex64Coding::Imm16, 4);
+            BS.put(MI.getOperand(I).getImm() & 0xFFFF, 16);
         }
         else
         {

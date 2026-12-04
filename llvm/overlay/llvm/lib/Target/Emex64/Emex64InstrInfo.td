@@ -158,18 +158,23 @@ def RAW : E64Inst<0, 0, (outs), (ins variable_ops), "#RAW">;
 //===----------------------------------------------------------------------===//
 
 let hasSideEffects = 1 in {
-def HLT : E64Inst<0x00, 0, (outs), (ins), "hlt">;
-def NOP : E64Inst<0x01, 0, (outs), (ins), "nop">;
-def SVC : E64Inst<0x3F, 0, (outs), (ins), "svc">;
-let isReturn = 1, isTerminator = 1, isBarrier = 1 in
-def ERET : E64Inst<0x40, 0, (outs), (ins), "eret">;
-def CMOV : E64Inst<0x36, 2, (outs), (ins imm64:$cr, GPR:$src), "cmov $cr, $src">;
-def CMOVB : E64Inst<0x37, 2, (outs GPR:$dst), (ins imm64:$cr), "cmovb $dst, $cr">;
-def CSWP : E64Inst<0x41, 2, (outs GPR:$dst), (ins imm64:$cr, GPR:$src), "cswp $cr, $dst"> {
-  let Constraints = "$dst = $src";
+    def HLT : E64Inst<0x00, 0, (outs), (ins), "hlt">;
+    def NOP : E64Inst<0x01, 0, (outs), (ins), "nop">;
+    def SVC : E64Inst<0x3F, 0, (outs), (ins), "svc">;
+    let isTrap = 1 in
+    def BRK : E64Inst<0x99, 1, (outs), (ins i64imm:$code), "brk $code">;
+    let isReturn = 1, isTerminator = 1, isBarrier = 1 in
+    def ERET : E64Inst<0x40, 0, (outs), (ins), "eret">;
+    def CMOV : E64Inst<0x36, 2, (outs), (ins imm64:$cr, GPR:$src), "cmov $cr, $src">;
+    def CMOVB : E64Inst<0x37, 2, (outs GPR:$dst), (ins imm64:$cr), "cmovb $dst, $cr">;
+    def CSWP : E64Inst<0x41, 2, (outs GPR:$dst), (ins imm64:$cr, GPR:$src), "cswp $cr, $dst"> {
+        let Constraints = "$dst = $src";
+    }
+    def RDRND : E64Inst<0x3B, 1, (outs GPR:$dst), (ins), "rdrnd $dst">;
 }
-def RDRND : E64Inst<0x3B, 1, (outs GPR:$dst), (ins), "rdrnd $dst">;
-}
+
+def : Pat<(trap), (BRK 1)>, Requires<[HasISA23]>;
+def : Pat<(debugtrap), (BRK 0)>, Requires<[HasISA23]>;
 
 //===----------------------------------------------------------------------===//
 // Data
@@ -343,6 +348,15 @@ let Constraints = "$dst = $src" in
     def RORri : E64Inst<0x1D, 3, (outs GPR:$dst), (ins GPR:$src, imm64:$n), "ror $dst, $n", [(set i64:$dst, (rotr i64:$src, (i64 imm:$n)))]>;
 }
 def : Pat<(sub 0, i64:$x), (SUBir 0, GPR:$x)>;
+
+let isCodeGenOnly = 1 in
+{
+    def NOTv : E64Inst<0x15, 16, (outs), (ins variable_ops), "not">;
+    def NEGv : E64Inst<0x16, 16, (outs), (ins variable_ops), "neg">;
+    def INCv : E64Inst<0x24, 16, (outs), (ins variable_ops), "inc">;
+    def DECv : E64Inst<0x25, 16, (outs), (ins variable_ops), "dec">;
+    def CLRv : E64Inst<0x35, 16, (outs), (ins variable_ops), "clr">;
+}
 
 def neg_imm32 : PatLeaf<(imm), [{
   int64_t V = N->getSExtValue();

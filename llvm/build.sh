@@ -12,6 +12,16 @@ fi
 fetch=1
 [ "${1:-}" = "--no-fetch" ] && fetch=0
 
+LLDB=${LLDB:-1}
+PROJECTS="clang;lld"
+COMPONENTS="clang;clang-resource-headers;lld;llc;llvm-mc;llvm-objdump;llvm-readobj;llvm-readelf;llvm-ar;llvm-ranlib;llvm-nm;llvm-objcopy;llvm-strip;llvm-size;llvm-dwarfdump;FileCheck;not"
+LLDB_FLAGS=
+if [ "$LLDB" = 1 ]; then
+    PROJECTS="$PROJECTS;lldb"
+    COMPONENTS="$COMPONENTS;lldb;liblldb;lldb-argdumper"
+    LLDB_FLAGS="-DLLDB_ENABLE_PYTHON=OFF -DLLDB_ENABLE_LUA=OFF -DLLDB_ENABLE_LIBXML2=OFF -DLLDB_ENABLE_LZMA=OFF -DLLDB_INCLUDE_TESTS=OFF -DLLDB_USE_SYSTEM_DEBUGSERVER=ON"
+fi
+
 if [ ! -d "$LLVM_SRC/llvm" ]; then
     [ $fetch = 1 ] || { echo "no llvm-project at $LLVM_SRC" >&2; exit 1; }
     echo "== fetching LLVM $TAG"
@@ -34,7 +44,7 @@ echo "== configuring"
 cmake -G Ninja -S "$LLVM_SRC/llvm" -B "$LLVM_BUILD" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-    -DLLVM_ENABLE_PROJECTS="clang;lld" \
+    -DLLVM_ENABLE_PROJECTS="$PROJECTS" \
     -DLLVM_TARGETS_TO_BUILD="" \
     -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Emex64 \
     -DLLVM_DEFAULT_TARGET_TRIPLE=emex64-unknown-elf \
@@ -44,7 +54,8 @@ cmake -G Ninja -S "$LLVM_SRC/llvm" -B "$LLVM_BUILD" \
     -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF \
     -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
     -DLLVM_INSTALL_UTILS=ON \
-    -DLLVM_DISTRIBUTION_COMPONENTS="clang;clang-resource-headers;lld;llc;llvm-mc;llvm-objdump;llvm-readobj;llvm-readelf;llvm-ar;llvm-ranlib;llvm-nm;llvm-objcopy;llvm-strip;llvm-size;llvm-dwarfdump;FileCheck;not"
+    $LLDB_FLAGS \
+    -DLLVM_DISTRIBUTION_COMPONENTS="$COMPONENTS"
 
 echo "== building ($JOBS jobs)"
 ninja -C "$LLVM_BUILD" -j "$JOBS" install-distribution

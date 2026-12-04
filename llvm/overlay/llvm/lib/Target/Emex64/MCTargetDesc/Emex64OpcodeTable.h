@@ -115,8 +115,11 @@ inline const Emex64OpcodeInfo &getEmex64OpcodeInfo(unsigned Op)
         {"imuld", 3, -1}, {"shld", 3, -1}, {"ishld", 3, -1}, {"shrd", 3, -1},
         {"sard", 3, -1}, {"divd", 3, -1}, {"idivd", 3, -1}, {"modd", 3, -1},
 
-        /* ISA v22: bl with the arguments of the call, the same mnemonic as the bl without */
+        /* ISA v22 */
         {"bl", 1 + 6, 0},
+
+        /* ISA v23 */
+        {"brk", 1, -1},
     };
     return Table[Op & 0xFF];
 }

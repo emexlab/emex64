@@ -12,6 +12,18 @@ clang/lib/Basic/Targets/Emex64.h
 clang/lib/Basic/Targets/Emex64.cpp
 clang/lib/CodeGen/Targets/Emex64.cpp
 lld/ELF/Arch/Emex64.cpp
+lldb/source/Plugins/ABI/Emex64
+lldb/source/Plugins/Process/Linux/NativeRegisterContextLinux_emex64.cpp
+lldb/source/Plugins/Process/Linux/NativeRegisterContextLinux_emex64.h
+lldb/source/Plugins/Process/Utility/RegisterContextPOSIX_emex64.cpp
+lldb/source/Plugins/Process/Utility/RegisterContextPOSIX_emex64.h
+lldb/source/Plugins/Process/Utility/RegisterInfoPOSIX_emex64.cpp
+lldb/source/Plugins/Process/Utility/RegisterInfoPOSIX_emex64.h
+lldb/source/Plugins/Process/Utility/RegisterInfos_emex64.h
+lldb/source/Plugins/Process/Utility/lldb-emex64-register-enums.h
+lldb/source/Plugins/Process/elf-core/RegisterContextPOSIXCore_emex64.cpp
+lldb/source/Plugins/Process/elf-core/RegisterContextPOSIXCore_emex64.h
+lldb/source/Utility/Emex64_DWARF_Registers.h
 "
 
 rm -rf "$HERE/overlay"

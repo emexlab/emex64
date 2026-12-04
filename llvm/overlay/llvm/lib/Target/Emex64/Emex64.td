@@ -30,6 +30,9 @@ def HasISA21 : Predicate<"Subtarget->hasISA21()">, AssemblerPredicate<(all_of Fe
 def FeatureISA22 : SubtargetFeature<"isa22", "HasISA22", "true", "ISA v22: bl with the arguments of the call (bl target, arg, ...)", [FeatureISA21]>;
 def HasISA22 : Predicate<"Subtarget->hasISA22()">, AssemblerPredicate<(all_of FeatureISA22), "isa22">;
 
+def FeatureISA23 : SubtargetFeature<"isa23", "HasISA23", "true", "ISA v23: brk", [FeatureISA22]>;
+def HasISA23 : Predicate<"Subtarget->hasISA23()">, AssemblerPredicate<(all_of FeatureISA23), "isa23">;
+
 include "Emex64RegisterInfo.td"
 include "Emex64CallingConv.td"
 include "Emex64InstrInfo.td"
@@ -63,6 +66,8 @@ def : ProcessorModel<"emex64-v21", NoSchedModel, [FeatureFPU, FeatureISA19, Feat
 def : ProcessorModel<"emex64e-v21", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeaturePAuth]>;
 def : ProcessorModel<"emex64-v22", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22]>;
 def : ProcessorModel<"emex64e-v22", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeaturePAuth]>;
+def : ProcessorModel<"emex64-v23", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23]>;
+def : ProcessorModel<"emex64e-v23", NoSchedModel, [FeatureFPU, FeatureISA19, FeatureISA20, FeatureISA21, FeatureISA22, FeatureISA23, FeaturePAuth]>;
 
 def Emex64 : Target {
     let InstructionSet = Emex64InstrInfo;
