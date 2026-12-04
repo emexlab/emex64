@@ -225,7 +225,7 @@ typedef enum: UInt8 {
     kE64OpcodeINTT    = 0b10100100,
     kE64OpcodeMONTMUL = 0b10100101,
 
-    kE64OpcodeMAX = kE64OpcodeBRK,
+    kE64OpcodeMAX = kE64OpcodeKECCAKF1600,
 
     kE64OpcodeInvalid =  0b11111111,
 } E64Opcode;
