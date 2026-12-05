@@ -651,6 +651,12 @@ EF_HIDDEN void __E64MemoryReset(E64MemoryRef memoryRef)
     }
 
     memory->dram_enabled = false;
+    memory->dram_locked = false;
+    memory->dram_ctrl = 0;
+    memory->dram_status = 0;
+    memory->dram_timing = 0;
+    memory->dram_pattern = 0;
+    memory->dram_eye = 0;
 
     if(mmap(memory->memory, memory->memory_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED)
     {
