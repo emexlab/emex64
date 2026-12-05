@@ -46,8 +46,14 @@ SInt32 main(SInt32 argc, char *argv[])
             fprintf(stderr, "Options:\n");
             fprintf(stderr, "  --help                 Shows this help menu.\n");
             fprintf(stderr, "  --ecid <value>         Sets the unique chip identifier of this machine.");
-            fprintf(stderr, "  -f <image path>        Sets the firmware image path that will be loaded and\n");
-            fprintf(stderr, "                         executed by the VM.\n");
+            fprintf(stderr, "  --bootrom <image path> Sets the AP MaskROM image path that will be loaded and\n");
+            fprintf(stderr, "                         executed by the VM's Application Processor(AP).\n");
+            /*
+             * coming soon:
+             *
+             * fprintf(stderr, "  --seprom <image path>  Sets the SEP MaskROM image path that will be loaded and\n");
+             * fprintf(stderr, "                         executed by the Secure Enclave Processor(SEP).\n");
+             */
             fprintf(stderr, "  -m:[kb|mb|gb] <size>   Providing memory size, this size will later be allocated\n");
             fprintf(stderr, "                         for the machine.\n");
             fprintf(stderr, "  --sata <image path>    Attaches a disk image to the next free port of the SATA\n");
@@ -109,7 +115,8 @@ SInt32 main(SInt32 argc, char *argv[])
         {
             machineOptions.nvramPath = argv[++i];
         }
-        else if(strcmp(argv[i], "-f") == 0 && i + 1 < argc)
+        else if((strcmp(argv[i], "-f") == 0 && i + 1 < argc) ||
+                (strcmp(argv[i], "--bootrom") == 0 && i + 1 < argc))
         {
             firmware_image_path = argv[++i];
         }
