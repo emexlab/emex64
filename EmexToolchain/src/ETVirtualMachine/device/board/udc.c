@@ -125,7 +125,7 @@ static void udc_complete_ep(emex64_udc_t *u,
 
     if(ep->ctrl & UDC_EP_DIR_IN)
     {
-        if(idx > 0 && !ep->host_waiting)
+        if(!ep->host_waiting)
         {
             return;
         }
@@ -169,7 +169,12 @@ static void udc_complete_ep(emex64_udc_t *u,
         ep->len = xfer;
         ep->rx_ready = false;
         ep->ctrl &= ~UDC_EP_START;
-        udc_send_wire(u, UDC_WIRE_COMPLETE, ep->pending_seq, ep_addr, UDC_WIRE_STAT_ACK, NULL, 0);
+        if(idx != 0)
+        {
+            ep->host_waiting = false;
+            udc_send_wire(u, UDC_WIRE_COMPLETE, ep->pending_seq, ep_addr, UDC_WIRE_STAT_ACK, NULL, 0);
+        }
+
         u->irq_stat |= (idx == 0) ? UDC_IRQ_EP0_DONE : UDC_IRQ_EP_OUT_DONE;
         udc_update_irq(u);
     }
@@ -199,6 +204,7 @@ void emex64_udc_receive_wire(emex64_udc_t *u,
             {
                 memcpy(&u->setup_pkt, payload, 8);
                 u->ep[0].pending_seq = hdr->seq;
+                u->ep[0].host_waiting = true;
 
                 UInt32 data_len = hdr->length - 8;
                 if(data_len > 0 && data_len <= UDC_MAX_PACKET_BUF)
