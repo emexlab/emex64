@@ -33,7 +33,7 @@
 #define EMEX64_UDC_SIZE             0x1000
 
 #define UDC_EP_COUNT                5
-#define UDC_MAX_PACKET_BUF          65536
+#define UDC_MAX_PACKET_BUF          (1024 * 1024)
 
 /* Global registers */
 #define UDC_REG_CTRL                0x00
