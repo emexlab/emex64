@@ -25,11 +25,11 @@
 #include <EmexFoundation/EmexFoundation.h>
 
 typedef enum: UInt8 {
-    /* core operations */
+    /* ISA v15 (core operations) */
     kE64OpcodeHLT =     0b00000000,
     kE64OpcodeNOP =     0b00000001,
 
-    /* data operations */
+    /* ISA v15 (data operations) */
     kE64OpcodeMOV =     0b00000010,
     kE64OpcodeMOVZ =    0b00000011,
     kE64OpcodeSWP =     0b00000100,
@@ -44,7 +44,7 @@ typedef enum: UInt8 {
     kE64OpcodeSTD =     0b00001101,
     kE64OpcodeSTQ =     0b00001110,
 
-    /* alu operations */
+    /* ISA v15 (alu operations) */
     kE64OpcodeADD =     0b00001111,
     kE64OpcodeSUB =     0b00010000,
     kE64OpcodeMUL =     0b00010001,
@@ -69,7 +69,7 @@ typedef enum: UInt8 {
     kE64OpcodeINC =     0b00100100,
     kE64OpcodeDEC =     0b00100101,
 
-    /* control flow operations */
+    /* ISA v15 (control flow operations) */
     kE64OpcodeB =       0b00100110,
     kE64OpcodeCMP =     0b00100111,
     kE64OpcodeBE =      0b00101000,
@@ -86,23 +86,23 @@ typedef enum: UInt8 {
     kE64OpcodeBL =      0b00110011,
     kE64OpcodeRET =     0b00110100,
 
-    /* data operations v2 */
+    /* ISA v15 (data operations v2) */
     kE64OpcodeCLR =     0b00110101,
     kE64OpcodeCMOV =    0b00110110,
     kE64OpcodeCMOVB =   0b00110111,
     kE64OpcodeCLAR =    0b00111000,
 
-    /* control flow operation v2 */
+    /* ISA v15 (control flow operation v2) */
     kE64OpcodeBBZ =     0b00111001,
     kE64OpcodeBBNZ =    0b00111010,
 
-    /* data operations v3 */
+    /* ISA v15 (data operations v3) */
     kE64OpcodeRDRND =   0b00111011,
     kE64OpcodeMOVM =    0b00111100,
     kE64OpcodeCPYM =    0b00111101,
     kE64OpcodeSETM =    0b00111110,
 
-    /* control flow operations v3 */
+    /* ISA v16 (control flow operations v3) */
     kE64OpcodeSVC =     0b00111111,
 
     /* ISA v17 (trap model and atomics) */
@@ -165,7 +165,7 @@ typedef enum: UInt8 {
     kE64OpcodePACRET =  0b01110010,
     kE64OpcodeRETA =    0b01110011,
 
-    /* ISA v20 (performance update) */
+    /* ISA v20 (performance improvement) */
     kE64OpcodeRDTIME =  0b01110100,
     kE64OpcodeWFE =     0b01110101,
     kE64OpcodeSEV =     0b01110110,
@@ -190,7 +190,7 @@ typedef enum: UInt8 {
     kE64OpcodeSWPADDD = 0b10001001,
     kE64OpcodeTLBI =    0b10001010,
 
-    /* ISA v21 (32bit arithmetic update) */
+    /* ISA v21 (32bit arithmetic) */
     kE64OpcodeADDD =    0b10001011,
     kE64OpcodeIADDD =   0b10001100,
     kE64OpcodeSUBD =    0b10001101,
@@ -208,10 +208,10 @@ typedef enum: UInt8 {
     /* ISA v22 (calls that carry their arguments) */
     kE64OpcodeBLA =     0b10011000,
 
-    /* ISA v23 (debugging update) */
+    /* ISA v23 (debugging) */
     kE64OpcodeBRK =     0b10011001,
 
-    /* ISA v25 (crypto update) */
+    /* ISA v25 (cryptography) */
     kE64OpcodeKECCAKF1600 = 0b10011010,
     kE64OpcodeKECCAKA = 0b10011011,
     kE64OpcodeKECCAKR = 0b10011100,
