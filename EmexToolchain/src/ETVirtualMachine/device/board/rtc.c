@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <string.h>
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/rtc.h>
 
@@ -56,6 +57,25 @@ UInt64 emex64_rtc_read(E64CoreRef core,
     }
 }
 
+static int emex64_nvram_generate_nonce(emex64_nvram_t *nvram)
+{
+    UInt8 nonce[EMEX64_NONCE_BYTES];
+
+    arc4random_buf(nonce, sizeof(nonce));
+
+    if(nvram->fd >= 0)
+    {
+        if(pwrite(nvram->fd, nonce, sizeof(nonce), EMEX64_NVRAM_BYTES) != sizeof(nonce))
+        {
+            fprintf(stderr, "emex64vm: nonce persistence failed\n");
+            return -1;
+        }
+    }
+
+    memcpy(nvram->nonce, nonce, sizeof(nonce));
+    return 0;
+}
+
 emex64_nvram_t *emex64_nvram_alloc(const char *path)
 {
     emex64_nvram_t *nvram = calloc(1, sizeof(emex64_nvram_t));
@@ -76,12 +96,27 @@ emex64_nvram_t *emex64_nvram_alloc(const char *path)
         {
             /* a new or short file reads as zeros */
             if(pread(nvram->fd, nvram->data, EMEX64_NVRAM_BYTES, 0) < 0 ||
-               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES) != 0)
+               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES) != 0)
             {
                 fprintf(stderr, "emex64vm: cannot use the NVRAM file %s, it is kept in memory only\n", path);
                 close(nvram->fd);
                 nvram->fd = -1;
             }
+        }
+    }
+
+    if(nvram->fd >= 0)
+    {
+        pread(nvram->fd, nvram->nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES);
+    }
+
+    UInt8 empty_nonce[EMEX64_NONCE_BYTES] = {0};
+    if(memcmp(nvram->nonce, empty_nonce, EMEX64_NONCE_BYTES) == 0)
+    {
+        if(emex64_nvram_generate_nonce(nvram) != 0)
+        {
+            emex64_nvram_dealloc(nvram);
+            return NULL;
         }
     }
 
@@ -104,6 +139,18 @@ UInt64 emex64_nvram_read(E64CoreRef core,
                          EFSize size)
 {
     emex64_nvram_t *nvram = device;
+
+    if(offset >= NVRAM_REG_NONCE_0 && offset <= NVRAM_REG_NONCE_3 && (offset & 7) == 0)
+    {
+        UInt64 value = 0;
+        UInt64 index = offset - NVRAM_REG_NONCE_0;
+
+        for(int i = 0; i < 8; i++)
+        {
+            value |= (UInt64)nvram->nonce[index + i] << (8 * i);
+        }
+        return value;
+    }
 
     if(offset == NVRAM_REG_SIZE)
     {
@@ -129,6 +176,15 @@ void emex64_nvram_write(E64CoreRef core,
                         EFSize size)
 {
     emex64_nvram_t *nvram = device;
+
+    if(offset == NVRAM_REG_NONCE_CTRL)
+    {
+        if(value == NVRAM_NONCE_GENERATE)
+        {
+            emex64_nvram_generate_nonce(nvram);
+        }
+        return;
+    }
 
     if(offset + 8 > EMEX64_NVRAM_BYTES)
     {

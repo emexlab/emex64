@@ -35,13 +35,24 @@
 #define RTC_REG_YEAR            0x28
 #define RTC_REG_WEEKDAY         0x30
 
+#define EMEX64_NONCE_BYTES      32
 #define EMEX64_NVRAM_BYTES      0x10000
-#define NVRAM_REG_SIZE          EMEX64_NVRAM_BYTES
-#define EMEX64_NVRAM_SIZE       (EMEX64_NVRAM_BYTES + 8)
+#define NVRAM_REG_SIZE          0x10000
+
+#define NVRAM_REG_NONCE_CTRL    0x10008
+#define NVRAM_REG_NONCE_0       0x10010
+#define NVRAM_REG_NONCE_1       0x10018
+#define NVRAM_REG_NONCE_2       0x10020
+#define NVRAM_REG_NONCE_3       0x10028
+
+#define NVRAM_NONCE_GENERATE    1
+
+#define EMEX64_NVRAM_SIZE       0x10030
 
 typedef struct emex64_nvram {
     UInt8 data[EMEX64_NVRAM_BYTES];
     int fd;
+    UInt8 nonce[EMEX64_NONCE_BYTES];
 } emex64_nvram_t;
 
 typedef struct __E64Core *E64CoreRef;
