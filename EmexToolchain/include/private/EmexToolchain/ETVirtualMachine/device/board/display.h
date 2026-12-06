@@ -54,6 +54,8 @@ struct emex64_display {
     emex64_8042_t *emex8042;
     void *gpu;
 
+    E64MachineRef machine;
+
     UInt16 width;
     UInt16 height;
 };

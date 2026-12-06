@@ -521,6 +521,8 @@ emex64_display_t *emex64_display_alloc(E64MachineRef machine,
         return NULL;
     }
 
+    display->machine = machine;
+
     display->width = width;
     display->height = height;
     display->emex8042 = machine->emex8042;

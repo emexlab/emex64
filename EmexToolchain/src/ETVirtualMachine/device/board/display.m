@@ -34,6 +34,7 @@
 #include <EmexToolchain/ETVirtualMachine/device/board/display.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/pcie/gpu.h>
 #include <EmexToolchain/ETVirtualMachine/E64Core.h>
+#include <EmexToolchain/ETVirtualMachine/E64Machine.h>
 
 typedef struct {
     UInt8 sc;
@@ -755,6 +756,18 @@ static NSString *backuped_windowname;
     [self syncCapsLock:current];
 }
 
+- (void)resetVM:(id)sender
+{
+    if(!_display || !_display->machine)
+    {
+        return;
+    }
+
+    [self ungrabMouse];
+
+    __E64CoreRequestReset(_display->machine->cores[0]);
+}
+
 @end
 
 static double mac_display_scale(NSScreen *screen)
@@ -793,11 +806,7 @@ void *display_start(void *arg)
             [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
             [NSApp activateIgnoringOtherApps:YES];
 
-            static id activity;
-            activity = [[NSProcessInfo processInfo] beginActivityWithOptions:(NSActivityUserInitiated | NSActivityLatencyCritical) reason:@"emex64vm runs a machine"];
-#if !__has_feature(objc_arc)
-            [activity retain];
-#endif
+            [[NSProcessInfo processInfo] beginActivityWithOptions:(NSActivityUserInitiated | NSActivityLatencyCritical) reason:@"emex64vm runs a machine"];
 
             NSScreen *screen = [NSScreen mainScreen];
             NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable;
@@ -833,6 +842,27 @@ void *display_start(void *arg)
 
             [win makeFirstResponder:view];
             [win makeKeyAndOrderFront:nil];
+
+            NSMenu *menubar = [[NSMenu alloc] init];
+            NSMenuItem *appItem = [[NSMenuItem alloc] init];
+            [menubar addItem:appItem];
+
+            NSMenu *appMenu = [[NSMenu alloc] initWithTitle:@"emex64vm"];
+            [appMenu addItemWithTitle:@"Quit emex64vm" action:@selector(terminate:) keyEquivalent:@"q"];
+            [appItem setSubmenu:appMenu];
+
+            NSMenuItem *machineItem = [[NSMenuItem alloc] initWithTitle:@"Machine" action:nil keyEquivalent:@""];
+            [menubar addItem:machineItem];
+
+            NSMenu *machineMenu = [[NSMenu alloc] initWithTitle:@"Machine"];
+            NSMenuItem *resetItem = [[NSMenuItem alloc] initWithTitle:@"Reset VM" action:@selector(resetVM:) keyEquivalent:@"r"];
+            [resetItem setKeyEquivalentModifierMask: NSEventModifierFlagCommand | NSEventModifierFlagShift];
+            [resetItem setTarget:view];
+
+            [machineMenu addItem:resetItem];
+            [machineItem setSubmenu:machineMenu];
+
+            [NSApp setMainMenu:menubar];
             [NSApp run];
         });
     }
