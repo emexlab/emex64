@@ -101,9 +101,6 @@ struct e64_boot_info {
     uint8_t install_im4m_digest[64];
 };
 
-#define E64BOOT_IM4M_CURRENT (1ULL << 0)
-#define E64BOOT_IM4M_INSTALL (1ULL << 1)
-
 #define GPT_SIGNATURE           "EFI PART"
 #define GPT_REVISION            0x00010000u
 #define GPT_HEADER_SIZE         92u
