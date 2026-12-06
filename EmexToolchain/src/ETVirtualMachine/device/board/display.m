@@ -201,7 +201,7 @@ static NSString *const shader_source =
     "using namespace metal;\n"
     "struct VOut { float4 pos [[position]]; float2 uv; };\n"
     "constant float2 quad_pos[4] = { float2(-1, -1), float2(1, -1), float2(-1, 1), float2(1, 1) };\n"
-    "constant float2 quad_uv[4]  = { float2(0, 1),   float2(1, 1),  float2(0, 0),  float2(1, 0) };\n"
+    "constant float2 quad_uv[4] = { float2(0, 1),   float2(1, 1),  float2(0, 0),  float2(1, 0) };\n"
     "vertex VOut vmain(uint vid [[vertex_id]])\n"
     "{\n"
     "    VOut o;\n"
@@ -209,19 +209,35 @@ static NSString *const shader_source =
     "    o.uv = quad_uv[vid];\n"
     "    return o;\n"
     "}\n"
-    "fragment float4 fmain(VOut in [[stage_in]],\n"
-    "                      texture2d<float> image [[texture(0)]],\n"
-    "                      texture2d<float> palette [[texture(1)]],\n"
-    "                      constant uint &format [[buffer(0)]])\n"
+    "float3 indexed_color(texture2d<float> image, texture2d<float> palette, uint2 xy)\n"
     "{\n"
-    "    constexpr sampler s(coord::normalized, filter::nearest, address::clamp_to_edge);\n"
-    "    float4 c = image.sample(s, in.uv);\n"
-    "    if(format == 1)\n"
+    "    uint idx = uint(image.read(xy).r * 255.0 + 0.5);\n"
+    "    return palette.read(uint2(idx, 0)).rgb;\n"
+    "}\n"
+    "fragment float4 fmain(VOut in [[stage_in]], texture2d<float> image [[texture(0)]], texture2d<float> palette [[texture(1)]], constant uint &indexed [[buffer(0)]], constant uint &smooth [[buffer(1)]])\n"
+    "{\n"
+    "    constexpr sampler nearestS(coord::normalized, filter::nearest, address::clamp_to_edge);\n"
+    "    constexpr sampler linearS(coord::normalized, filter::linear, address::clamp_to_edge);\n"
+    "    if(indexed == 0)\n"
     "    {\n"
-    "        uint idx = uint(c.r * 255.0 + 0.5);\n"
+    "        return float4(smooth ? image.sample(linearS, in.uv).rgb : image.sample(nearestS, in.uv).rgb, 1.0);\n"
+    "    }\n"
+    "    if(smooth == 0)\n"
+    "    {\n"
+    "        uint idx = uint(image.sample(nearestS, in.uv).r * 255.0 + 0.5);\n"
     "        return float4(palette.read(uint2(idx, 0)).rgb, 1.0);\n"
     "    }\n"
-    "    return float4(c.rgb, 1.0);\n"
+    "    int2 size = int2(image.get_width(), image.get_height());\n"
+    "    float2 pos = in.uv * float2(size) - 0.5;\n"
+    "    int2 base = int2(floor(pos));\n"
+    "    float2 f = fract(pos);\n"
+    "    int2 lo = clamp(base, int2(0), size - 1);\n"
+    "    int2 hi = clamp(base + 1, int2(0), size - 1);\n"
+    "    float3 a = indexed_color(image, palette, uint2(lo.x, lo.y));\n"
+    "    float3 b = indexed_color(image, palette, uint2(hi.x, lo.y));\n"
+    "    float3 c = indexed_color(image, palette, uint2(lo.x, hi.y));\n"
+    "    float3 d = indexed_color(image, palette, uint2(hi.x, hi.y));\n"
+    "    return float4(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1.0);\n"
     "}\n";
 
 @implementation EMEX64MetalView
@@ -278,6 +294,7 @@ static const struct {
     _frame.palette_gen = ~0U;
     _paletteGen = ~0U;
 
+    self.autoResizeDrawable = YES;
     self.colorPixelFormat = MTLPixelFormatBGRA8Unorm;
     self.clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 1.0);
     self.enableSetNeedsDisplay = NO;
@@ -417,12 +434,14 @@ static const struct {
         vp.znear = 0.0;
         vp.zfar = 1.0;
 
-        uint32_t format = _frame.format;
+        uint32_t indexed = (_frame.format == GPU_FORMAT_I8);
+        uint32_t smooth = (fabs(vp.width - _frame.width) > 0.001 || fabs(vp.height - _frame.height) > 0.001 || fabs(vp.originX - round(vp.originX)) > 0.001 || fabs(vp.originY - round(vp.originY)) > 0.001);
         [enc setViewport:vp];
         [enc setRenderPipelineState:_pipeline];
         [enc setFragmentTexture:_image atIndex:0];
         [enc setFragmentTexture:_palette atIndex:1];
-        [enc setFragmentBytes:&format length:sizeof(format) atIndex:0];
+        [enc setFragmentBytes:&indexed length:sizeof(indexed) atIndex:0];
+        [enc setFragmentBytes:&smooth length:sizeof(smooth) atIndex:1];
         [enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
     }
 
@@ -533,7 +552,7 @@ static NSString *backuped_windowname;
     {
         dx32 = -128;
     }
-    if(dy32 > 127) 
+    if(dy32 > 127)
     {
         dy32 = 127;
     }
@@ -738,6 +757,27 @@ static NSString *backuped_windowname;
 
 @end
 
+static double mac_display_scale(NSScreen *screen)
+{
+    const char *value = getenv("EMEX64_DISPLAY_SCALE");
+    double scale = screen ? screen.backingScaleFactor : 1.0;
+    if(value && value[0] && strcmp(value, "auto") != 0)
+    {
+        char *end = NULL;
+        double requested = strtod(value, &end);
+        if(end != value && *end == '\0' && isfinite(requested) &&
+           requested >= 0.5 && requested <= 8.0)
+        {
+            scale = requested;
+        }
+        else
+        {
+            fprintf(stderr, "Invalid EMEX64_DISPLAY_SCALE '%s'; using auto\n", value);
+        }
+    }
+    return scale;
+}
+
 void *display_start(void *arg)
 {
     @autoreleasepool
@@ -759,8 +799,26 @@ void *display_start(void *arg)
             [activity retain];
 #endif
 
-            NSRect r = NSMakeRect(100, 100, display->width, display->height);
-            NSWindow *win = [[NSWindow alloc] initWithContentRect:r styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable) backing:NSBackingStoreBuffered defer:NO];
+            NSScreen *screen = [NSScreen mainScreen];
+            NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable;
+            double scale = mac_display_scale(screen);
+            double width = (double)display->width / scale;
+            double height = (double)display->height / scale;
+
+            if(screen)
+            {
+                NSRect visible = screen.visibleFrame;
+                NSRect available = [NSWindow contentRectForFrameRect:visible styleMask:style];
+                double fit = fmin(1.0, fmin(available.size.width / width, available.size.height / height));
+                if(fit > 0.0)
+                {
+                    width *= fit;
+                    height *= fit;
+                }
+            }
+
+            NSRect r = NSMakeRect(0, 0, width, height);
+            NSWindow *win = [[NSWindow alloc] initWithContentRect:r styleMask:style backing:NSBackingStoreBuffered defer:NO screen:screen];
             [win setTitle:[NSString stringWithFormat:@"emex64vm %d x %d @ 60Hz", display->width, display->height]];
             [[win standardWindowButton:NSWindowZoomButton] setEnabled:NO];
 
@@ -769,7 +827,9 @@ void *display_start(void *arg)
             [win setDelegate:view];
 
             [win setContentAspectRatio:NSMakeSize(display->width, display->height)];
-            [win setContentMinSize:NSMakeSize(display->width, display->height)];
+            double minScale = fmin(1.0, fmin(320.0 / width, 200.0 / height));
+            [win setContentMinSize:NSMakeSize(width * minScale, height * minScale)];
+            [win center];
 
             [win makeFirstResponder:view];
             [win makeKeyAndOrderFront:nil];
