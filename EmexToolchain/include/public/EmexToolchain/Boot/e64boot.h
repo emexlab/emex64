@@ -44,7 +44,7 @@ struct e64_boot_header {
 };
 
 #define E64BOOT_INFO_MAGIC      0x4F464E4934364545ULL
-#define E64BOOT_INFO_VERSION    7
+#define E64BOOT_INFO_VERSION    6
 #define E64BOOT_INFO_CMDLINE_SIZE 296
 
 #define E64BOOT_DEVICE_SATA     0
