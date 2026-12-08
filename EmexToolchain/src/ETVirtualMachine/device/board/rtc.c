@@ -76,6 +76,27 @@ static int emex64_nvram_generate_nonce(emex64_nvram_t *nvram)
     return 0;
 }
 
+static int emex64_nvram_commit_nonce(emex64_nvram_t *nvram)
+{
+    if(nvram->fd < 0)
+    {
+        return -1;
+    }
+
+    if(pwrite(nvram->fd, nvram->nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES) != EMEX64_NONCE_BYTES)
+    {
+        return -1;
+    }
+
+    if(fsync(nvram->fd) != 0)
+    {
+        return -1;
+    }
+
+    memcpy(nvram->boot_nonce, nvram->nonce, EMEX64_NONCE_BYTES);
+    return 0;
+}
+
 emex64_nvram_t *emex64_nvram_alloc(const char *path)
 {
     emex64_nvram_t *nvram = calloc(1, sizeof(emex64_nvram_t));
@@ -96,7 +117,7 @@ emex64_nvram_t *emex64_nvram_alloc(const char *path)
         {
             /* a new or short file reads as zeros */
             if(pread(nvram->fd, nvram->data, EMEX64_NVRAM_BYTES, 0) < 0 ||
-               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES) != 0)
+               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES * 2) != 0)
             {
                 fprintf(stderr, "emex64vm: cannot use the NVRAM file %s, it is kept in memory only\n", path);
                 close(nvram->fd);
@@ -108,6 +129,7 @@ emex64_nvram_t *emex64_nvram_alloc(const char *path)
     if(nvram->fd >= 0)
     {
         pread(nvram->fd, nvram->nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES);
+        pread(nvram->fd, nvram->boot_nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES);
     }
 
     UInt8 empty_nonce[EMEX64_NONCE_BYTES] = {0};
@@ -139,33 +161,46 @@ UInt64 emex64_nvram_read(E64CoreRef core,
                          EFSize size)
 {
     emex64_nvram_t *nvram = device;
+    const UInt8 *data;
+    UInt64 index;
 
-    if(offset >= NVRAM_REG_NONCE_0 && offset <= NVRAM_REG_NONCE_3 && (offset & 7) == 0)
+    if(offset == NVRAM_REG_NONCE_CTRL)
     {
-        UInt64 value = 0;
-        UInt64 index = offset - NVRAM_REG_NONCE_0;
-
-        for(int i = 0; i < 8; i++)
-        {
-            value |= (UInt64)nvram->nonce[index + i] << (8 * i);
-        }
-        return value;
+        return nvram->nonce_status;
     }
 
     if(offset == NVRAM_REG_SIZE)
     {
         return EMEX64_NVRAM_BYTES;
     }
-    if(offset + 8 > EMEX64_NVRAM_BYTES)
+
+    if(offset >= NVRAM_REG_AP_NONCE && offset < NVRAM_REG_AP_NONCE + EMEX64_NONCE_BYTES && (offset & 7) == 0)
     {
-        return 0;
+        data = nvram->nonce;
+        index = offset - NVRAM_REG_AP_NONCE;
+    }
+    else if(offset >= NVRAM_REG_BOOT_NONCE && offset < NVRAM_REG_BOOT_NONCE + EMEX64_NONCE_BYTES && (offset & 7) == 0)
+    {
+        data = nvram->boot_nonce;
+        index = offset - NVRAM_REG_BOOT_NONCE;
+    }
+    else
+    {
+        if(offset > EMEX64_NVRAM_BYTES - 8)
+        {
+            return 0;
+        }
+
+        data = nvram->data;
+        index = offset;
     }
 
     UInt64 value = 0;
     for(int i = 0; i < 8; i++)
     {
-        value |= (UInt64)nvram->data[offset + i] << (8 * i);
+        value |= (UInt64)data[index + i] << (8 * i);
     }
+
     return value;
 }
 
@@ -179,14 +214,22 @@ void emex64_nvram_write(E64CoreRef core,
 
     if(offset == NVRAM_REG_NONCE_CTRL)
     {
-        if(value == NVRAM_NONCE_GENERATE)
+        switch(value)
         {
-            emex64_nvram_generate_nonce(nvram);
+            case NVRAM_NONCE_GENERATE:
+                nvram->nonce_status = emex64_nvram_generate_nonce(nvram) != 0;
+                break;
+            case NVRAM_NONCE_COMMIT:
+                nvram->nonce_status = emex64_nvram_commit_nonce(nvram) != 0;
+                break;
+            default:
+                nvram->nonce_status = 1;
+                break;
         }
         return;
     }
 
-    if(offset + 8 > EMEX64_NVRAM_BYTES)
+    if(offset > EMEX64_NVRAM_BYTES - 8)
     {
         return;
     }

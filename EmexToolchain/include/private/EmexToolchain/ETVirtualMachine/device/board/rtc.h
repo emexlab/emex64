@@ -37,22 +37,23 @@
 
 #define EMEX64_NONCE_BYTES      32
 #define EMEX64_NVRAM_BYTES      0x10000
-#define NVRAM_REG_SIZE          0x10000
 
+#define NVRAM_REG_SIZE          0x10000
 #define NVRAM_REG_NONCE_CTRL    0x10008
-#define NVRAM_REG_NONCE_0       0x10010
-#define NVRAM_REG_NONCE_1       0x10018
-#define NVRAM_REG_NONCE_2       0x10020
-#define NVRAM_REG_NONCE_3       0x10028
+#define NVRAM_REG_AP_NONCE      0x10010
+#define NVRAM_REG_BOOT_NONCE    0x10030
 
 #define NVRAM_NONCE_GENERATE    1
+#define NVRAM_NONCE_COMMIT      2
 
-#define EMEX64_NVRAM_SIZE       0x10030
+#define EMEX64_NVRAM_SIZE       0x10050
 
 typedef struct emex64_nvram {
     UInt8 data[EMEX64_NVRAM_BYTES];
     int fd;
     UInt8 nonce[EMEX64_NONCE_BYTES];
+    UInt8 boot_nonce[EMEX64_NONCE_BYTES];
+    UInt64 nonce_status;
 } emex64_nvram_t;
 
 typedef struct __E64Core *E64CoreRef;
