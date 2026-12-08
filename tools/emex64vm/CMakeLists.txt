@@ -2,12 +2,16 @@ cmake_minimum_required(VERSION 3.16)
 
 project(emex64vm LANGUAGES C)
 
+find_package(CURL REQUIRED)
+
 add_executable(emex64vm
     src/main.c
 )
 
 target_link_libraries(emex64vm
-    PRIVATE EmexToolchain
+    PRIVATE
+        EmexToolchain
+        CURL::libcurl
 )
 
 target_compile_features(emex64vm PRIVATE c_std_23)

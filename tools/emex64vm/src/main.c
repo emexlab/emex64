@@ -27,6 +27,235 @@
 #include <EmexToolchain/Support/diagnostic/log.h>
 #include <EmexToolchain/Support/parser.h>
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
+#include <errno.h>
+#include <stdbool.h>
+#include <sys/stat.h>
+#include <curl/curl.h>
+
+#define EMEX64VM_STRINGIFY_IMPL(value) #value
+#define EMEX64VM_STRINGIFY(value) EMEX64VM_STRINGIFY_IMPL(value)
+
+#define EMEX64VM_CHIP_IDENTIFIER "e64" EMEX64VM_STRINGIFY(E64VM_CPU_MODEL) "ap"
+
+#define EMEX64VM_BOOTROM_SERVER "https://gs.emexlabs.org/rom/"
+#define EMEX64VM_BOOTROM_FILENAME "securerom.img"
+#define EMEX64VM_BOOTROM_MAX_SIZE 0x40000ULL
+
+typedef struct emex64vm_download {
+    FILE *file;
+    size_t written;
+} emex64vm_download_t;
+
+static Boolean emex64vm_create_directory(const char *path)
+{
+    if(mkdir(path, 0700) == 0)
+    {
+        return true;
+    }
+
+    if(errno != EEXIST)
+    {
+        diag_error(NULL, "failed to create directory '%s': %s", path, strerror(errno));
+        return false;
+    }
+
+    struct stat status;
+
+    return stat(path, &status) == 0 && S_ISDIR(status.st_mode);
+}
+
+static Boolean emex64vm_bootrom_is_valid(const char *path)
+{
+    struct stat status;
+
+    if(stat(path, &status) != 0)
+    {
+        return false;
+    }
+
+    return S_ISREG(status.st_mode) && status.st_size > 0 && (UInt64)status.st_size <= EMEX64VM_BOOTROM_MAX_SIZE && access(path, R_OK) == 0;
+}
+
+static size_t emex64vm_bootrom_write(void *data,
+                                    size_t size,
+                                    size_t count,
+                                    void *context)
+{
+    emex64vm_download_t *download = context;
+
+    if(size != 0 && count > SIZE_MAX / size)
+    {
+        return 0;
+    }
+
+    size_t length = size * count;
+
+    if(length > EMEX64VM_BOOTROM_MAX_SIZE - download->written)
+    {
+        return 0;
+    }
+
+    size_t written = fwrite(data, 1, length, download->file);
+
+    download->written += written;
+
+    return written;
+}
+
+static Boolean emex64vm_bootrom_download(const char *url,
+                                        const char *path)
+{
+    size_t temporaryLength = strlen(path) + sizeof(".tmp.XXXXXX");
+
+    char *temporaryPath = malloc(temporaryLength);
+    if(temporaryPath == NULL)
+    {
+        return false;
+    }
+
+    snprintf(temporaryPath, temporaryLength, "%s.tmp.XXXXXX", path);
+
+    int descriptor = mkstemp(temporaryPath);
+    if(descriptor < 0)
+    {
+        diag_error(NULL, "failed to create temporary SecureROM file");
+
+        free(temporaryPath);
+        return false;
+    }
+
+    FILE *file = fdopen(descriptor, "wb");
+    if(file == NULL)
+    {
+        close(descriptor);
+        unlink(temporaryPath);
+        free(temporaryPath);
+        return false;
+    }
+
+    CURL *curl = curl_easy_init();
+    if(curl == NULL)
+    {
+        fclose(file);
+        unlink(temporaryPath);
+        free(temporaryPath);
+        return false;
+    }
+
+    emex64vm_download_t download = {
+        .file = file,
+        .written = 0
+    };
+
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, emex64vm_bootrom_write);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &download);
+    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)EMEX64VM_BOOTROM_MAX_SIZE);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "emex64vm");
+
+    CURLcode result = curl_easy_perform(curl);
+
+    long responseCode = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
+    curl_easy_cleanup(curl);
+
+    Boolean success = result == CURLE_OK && responseCode == 200 && download.written > 0;
+    if(fclose(file) != 0)
+    {
+        success = false;
+    }
+
+    if(!success)
+    {
+        diag_error(NULL, "SecureROM download failed: %s (HTTP %ld)", curl_easy_strerror(result), responseCode);
+    }
+    else if(rename(temporaryPath, path) != 0)
+    {
+        diag_error(NULL, "failed to cache SecureROM: %s", strerror(errno));
+        success = false;
+    }
+
+    if(!success)
+    {
+        unlink(temporaryPath);
+    }
+
+    free(temporaryPath);
+
+    return success;
+}
+
+static char *emex64vm_bootrom_resolve(void)
+{
+    const char *home = getenv("HOME");
+    if(home == NULL || home[0] == '\0')
+    {
+        diag_error(NULL, "HOME environment variable is not set");
+        return NULL;
+    }
+
+    size_t pathLength = strlen(home) + sizeof("/.emex64vm/rom/" EMEX64VM_CHIP_IDENTIFIER "/" EMEX64VM_BOOTROM_FILENAME);
+    char *path = malloc(pathLength);
+    if(path == NULL)
+    {
+        return NULL;
+    }
+
+    snprintf(path, pathLength, "%s/.emex64vm", home);
+    if(!emex64vm_create_directory(path))
+    {
+        free(path);
+        return NULL;
+    }
+
+    snprintf(path, pathLength, "%s/.emex64vm/rom", home);
+    if(!emex64vm_create_directory(path))
+    {
+        free(path);
+        return NULL;
+    }
+
+    snprintf(path, pathLength, "%s/.emex64vm/rom/%s", home, EMEX64VM_CHIP_IDENTIFIER);
+    if(!emex64vm_create_directory(path))
+    {
+        free(path);
+        return NULL;
+    }
+
+    snprintf(path, pathLength, "%s/.emex64vm/rom/%s/%s", home, EMEX64VM_CHIP_IDENTIFIER, EMEX64VM_BOOTROM_FILENAME);
+    if(emex64vm_bootrom_is_valid(path))
+    {
+        fprintf(stderr, "Using cached SecureROM for %s\n", EMEX64VM_CHIP_IDENTIFIER);
+        return path;
+    }
+
+    const char *url = EMEX64VM_BOOTROM_SERVER EMEX64VM_CHIP_IDENTIFIER "/" EMEX64VM_BOOTROM_FILENAME;
+    fprintf(stderr, "Downloading SecureROM for %s...\n", EMEX64VM_CHIP_IDENTIFIER);
+    if(curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
+    {
+        diag_error(NULL, "failed to initialize libcurl");
+        free(path);
+        return NULL;
+    }
+
+    Boolean success = emex64vm_bootrom_download(url, path);
+    curl_global_cleanup();
+    if(!success)
+    {
+        free(path);
+        return NULL;
+    }
+
+    fprintf(stderr, "SecureROM saved to %s\n", path);
+    return path;
+}
 
 SInt32 main(SInt32 argc, char *argv[])
 {
@@ -47,7 +276,9 @@ SInt32 main(SInt32 argc, char *argv[])
             fprintf(stderr, "  --help                 Shows this help menu.\n");
             fprintf(stderr, "  --ecid <value>         Sets the unique chip identifier of this machine.");
             fprintf(stderr, "  --bootrom <image path> Sets the AP MaskROM image path that will be loaded and\n");
-            fprintf(stderr, "                         executed by the VM's Application Processor(AP).\n");
+            fprintf(stderr, "                         executed by the VM's Application Processor(AP),\n");
+            fprintf(stderr, "                         if omitted, the default SecureROM is automatically\n");
+            fprintf(stderr, "                         downloaded and cached in ~/.emex64vm/rom/.\n");
             /*
              * coming soon:
              *
@@ -381,16 +612,54 @@ SInt32 main(SInt32 argc, char *argv[])
         machineOptions.networkOptions.forwardCount = 1;
     }
 
-    char *nvram_path = NULL;
-    if(machineOptions.nvramPath == NULL && firmware_image_path != NULL)
+    char *default_bootrom_path = NULL;
+    if(firmware_image_path == NULL)
     {
-        size_t len = strlen(firmware_image_path) + sizeof(".nvram");
-        nvram_path = malloc(len);
-        if(nvram_path != NULL)
+        default_bootrom_path = emex64vm_bootrom_resolve();
+        if(default_bootrom_path == NULL)
         {
-            snprintf(nvram_path, len, "%s.nvram", firmware_image_path);
-            machineOptions.nvramPath = nvram_path;
+            diag_error(NULL, "failed to obtain default SecureROM");
+            return 1;
         }
+        firmware_image_path = default_bootrom_path;
+    }
+
+    char *nvram_path = NULL;
+    if(machineOptions.nvramPath == NULL)
+    {
+        if(default_bootrom_path != NULL)
+        {
+            const char *home = getenv("HOME");
+            if(home == NULL || home[0] == '\0')
+            {
+                diag_error(NULL, "HOME environment variable is not set");
+                free(default_bootrom_path);
+                return 1;
+            }
+            size_t len = strlen(home) + sizeof("/.emex64vm/rom.nvram");
+            nvram_path = malloc(len);
+            if(nvram_path != NULL)
+            {
+                snprintf(nvram_path, len, "%s/.emex64vm/rom.nvram", home);
+            }
+        }
+        else
+        {
+            size_t len = strlen(firmware_image_path) + sizeof(".nvram");
+            nvram_path = malloc(len);
+            if(nvram_path != NULL)
+            {
+                snprintf(nvram_path, len, "%s.nvram", firmware_image_path);
+            }
+        }
+        if(nvram_path == NULL)
+        {
+            diag_error(NULL, "failed to allocate NVRAM path");
+            free(default_bootrom_path);
+            return 1;
+        }
+
+        machineOptions.nvramPath = nvram_path;
     }
 
     /* creating new emex64 virtual machine instance */

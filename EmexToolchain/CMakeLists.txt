@@ -6,6 +6,7 @@ project(EmexToolchain
 )
 
 find_package(Threads REQUIRED)
+find_package(CURL REQUIRED)
 
 option(EMEX64VM_DEVICE_DISPLAY "Enable display device support" ON)
 
@@ -235,6 +236,7 @@ set_target_properties(EmexToolchain PROPERTIES
 target_link_libraries(EmexToolchain
     PRIVATE
         Threads::Threads
+        CURL::libcurl
 )
 
 if(UNIX AND NOT APPLE)
