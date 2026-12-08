@@ -447,7 +447,8 @@ static inline Boolean emex64_mmu_access_pte(E64Memory memory,
         case kE64MemoryActionTypeRead:
         case kE64MemoryActionTypeExecute:
             mmu_flags |= kE64MMUPTAccessed;
-            if(likely(!emex64_mask_rom_overlaps(pt_addr, EMEX64_PAGE_SIZE)))
+            UInt64 entry_addr = pt_addr + (UInt64)pxd_idx * sizeof(UInt64);
+            if(likely(!emex64_mask_rom_overlaps(entry_addr, sizeof(UInt64)) && !emex64_ktrr_overlaps(memory, entry_addr, sizeof(UInt64))))
             {
                 *(lookup.pte) = (*(lookup.pte) & ~EMEX64_MEMORY_MMU_MASK_FLAGS) | mmu_flags;
             }
