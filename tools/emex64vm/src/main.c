@@ -274,7 +274,7 @@ SInt32 main(SInt32 argc, char *argv[])
             fprintf(stderr, "\n");
             fprintf(stderr, "Options:\n");
             fprintf(stderr, "  --help                 Shows this help menu.\n");
-            fprintf(stderr, "  --ecid <value>         Sets the unique chip identifier of this machine.");
+            fprintf(stderr, "  --ecid <value>         Sets the unique chip identifier of this machine.\n");
             fprintf(stderr, "  --bootrom <image path> Sets the AP MaskROM image path that will be loaded and\n");
             fprintf(stderr, "                         executed by the VM's Application Processor(AP),\n");
             fprintf(stderr, "                         if omitted, the default SecureROM is automatically\n");
