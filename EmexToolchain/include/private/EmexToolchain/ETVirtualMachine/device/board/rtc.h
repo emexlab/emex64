@@ -25,28 +25,29 @@
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/base.h>
 
-#define EMEX64_RTC_SIZE         0x38
+#define EMEX64_RTC_SIZE                 0x38
 
-#define RTC_REG_SECONDS         0x00
-#define RTC_REG_MINUTES         0x08
-#define RTC_REG_HOURS           0x10
-#define RTC_REG_DAY             0x18
-#define RTC_REG_MONTH           0x20
-#define RTC_REG_YEAR            0x28
-#define RTC_REG_WEEKDAY         0x30
+#define RTC_REG_SECONDS                 0x00
+#define RTC_REG_MINUTES                 0x08
+#define RTC_REG_HOURS                   0x10
+#define RTC_REG_DAY                     0x18
+#define RTC_REG_MONTH                   0x20
+#define RTC_REG_YEAR                    0x28
+#define RTC_REG_WEEKDAY                 0x30
 
-#define EMEX64_NONCE_BYTES      32
-#define EMEX64_NVRAM_BYTES      0x10000
+#define EMEX64_NONCE_BYTES              32
+#define EMEX64_NVRAM_BYTES              0x10000
 
-#define NVRAM_REG_SIZE          0x10000
-#define NVRAM_REG_NONCE_CTRL    0x10008
-#define NVRAM_REG_AP_NONCE      0x10010
-#define NVRAM_REG_BOOT_NONCE    0x10030
+#define NVRAM_REG_SIZE                  0x10000
+#define NVRAM_REG_NONCE_CTRL            0x10008
+#define NVRAM_REG_AP_NONCE              0x10010
+#define NVRAM_REG_BOOT_NONCE            0x10030
+#define NVRAM_REG_AP_NONCE_GENERATOR    0x10050
 
-#define NVRAM_NONCE_GENERATE    1
-#define NVRAM_NONCE_COMMIT      2
+#define NVRAM_NONCE_GENERATE            1
+#define NVRAM_NONCE_COMMIT              2
 
-#define EMEX64_NVRAM_SIZE       0x10050
+#define EMEX64_NVRAM_SIZE               0x10058
 
 typedef struct emex64_nvram {
     UInt8 data[EMEX64_NVRAM_BYTES];
@@ -54,6 +55,7 @@ typedef struct emex64_nvram {
     UInt8 nonce[EMEX64_NONCE_BYTES];
     UInt8 boot_nonce[EMEX64_NONCE_BYTES];
     UInt64 nonce_status;
+    UInt64 generator;
 } emex64_nvram_t;
 
 typedef struct __E64Core *E64CoreRef;

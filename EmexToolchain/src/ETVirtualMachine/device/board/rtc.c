@@ -117,7 +117,7 @@ emex64_nvram_t *emex64_nvram_alloc(const char *path)
         {
             /* a new or short file reads as zeros */
             if(pread(nvram->fd, nvram->data, EMEX64_NVRAM_BYTES, 0) < 0 ||
-               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES * 2) != 0)
+               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES * 2 + 8) != 0)
             {
                 fprintf(stderr, "emex64vm: cannot use the NVRAM file %s, it is kept in memory only\n", path);
                 close(nvram->fd);
@@ -130,6 +130,7 @@ emex64_nvram_t *emex64_nvram_alloc(const char *path)
     {
         pread(nvram->fd, nvram->nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES);
         pread(nvram->fd, nvram->boot_nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES);
+        pread(nvram->fd, &(nvram->generator), 8, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES + EMEX64_NONCE_BYTES);
     }
 
     UInt8 empty_nonce[EMEX64_NONCE_BYTES] = {0};
@@ -163,6 +164,11 @@ UInt64 emex64_nvram_read(E64CoreRef core,
     emex64_nvram_t *nvram = device;
     const UInt8 *data;
     UInt64 index;
+
+    if(offset == NVRAM_REG_AP_NONCE_GENERATOR)
+    {
+        return nvram->generator;
+    }
 
     if(offset == NVRAM_REG_NONCE_CTRL)
     {
@@ -211,6 +217,12 @@ void emex64_nvram_write(E64CoreRef core,
                         EFSize size)
 {
     emex64_nvram_t *nvram = device;
+
+    if(offset == NVRAM_REG_AP_NONCE_GENERATOR)
+    {
+        nvram->generator = value;
+        return;
+    }
 
     if(offset == NVRAM_REG_NONCE_CTRL)
     {
