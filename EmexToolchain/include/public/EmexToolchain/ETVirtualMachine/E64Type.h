@@ -571,7 +571,7 @@ typedef enum: UInt8 {
 typedef enum: UInt8 {
     kE64MMUPTPresent =   0b00000001, /* marks a PTE or PXD as present */
     kE64MMUPTUser =      0b00000010, /* marks a PTE as user accessible, meaning user mode can access that page */
-    kE64MMUPTDirty =     0b00000100, /* marks a PTE as dirty, writes on it cause a page fault TODO: to be implemented */
+    kE64MMUPTDirty =     0b00000100, /* marks a PTE as dirty, writes on it cause a page fault */
     kE64MMUPTRead =      0b00001000, /* marks a PTE as readable (most MMU's don't have that, but this one does) */
     kE64MMUPTWrite =     0b00010000, /* marks a PTE as writable */
     kE64MMUPTExec =      0b00100000, /* marks a PTE as executable (means the CPU core can fetch instructions from it and execute them) */
