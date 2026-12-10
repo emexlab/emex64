@@ -564,23 +564,6 @@ typedef enum: UInt8 {
 #define EMEX64_CROSS_PAGE_OFFSET(addr, access_size) (((access_size) > EMEX64_BYTES_TO_PAGE_BOUNDARY(addr)) ? EMEX64_BYTES_TO_PAGE_BOUNDARY(addr) : 0)
 #define EMEX64_IS_ALIGNED_64(addr) (((addr) & 0x7) == 0)
 
-#define EMEX64_MEMORY_WRITE_HELPER(mapping, offset, size, value)        \
-    {                                                                   \
-        UInt64 mask = (size == 8) ? ~0ULL : (1ULL << (size * 8)) - 1;   \
-        void *ptr = ((UInt8*)mapping) + offset;                         \
-        UInt64 raw = *(UInt64 *)ptr;                                    \
-        raw = (raw & ~mask) | (value & mask);                           \
-        *(UInt64 *)ptr = raw;                                           \
-    }
-
-#define EMEX64_MEMORY_READ_HELPER(mapping, offset, size, out_value)     \
-    {                                                                   \
-        void *ptr = ((UInt8*)mapping) + offset;                         \
-        UInt64 raw = *(UInt64 *)ptr;                                    \
-        UInt64 mask = (size == 8) ? ~0ULL : (1ULL << (size * 8)) - 1;   \
-        out_value = raw & mask;                                         \
-    }
-
 #define EMEX64_MEMORY_MMU_MASK_FLAGS    0b0000000000000000000000000000000000000000000000000000000011111111
 #define EMEX64_MEMORY_MMU_MASK_PFN      0b1111111111111111111111111111111111111111111111111111111100000000
 
