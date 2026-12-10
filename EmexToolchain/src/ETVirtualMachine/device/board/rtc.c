@@ -221,6 +221,10 @@ void emex64_nvram_write(E64CoreRef core,
     if(offset == NVRAM_REG_AP_NONCE_GENERATOR)
     {
         nvram->generator = value;
+        if(nvram->fd >= 0 && pwrite(nvram->fd, &nvram->generator, 8, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES * 2) != 8)
+        {
+            fprintf(stderr, "emex64vm: writing the NVRAM file failed\n");
+        }
         return;
     }
 
