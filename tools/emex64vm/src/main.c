@@ -35,9 +35,9 @@
 #define EMEX64VM_STRINGIFY_IMPL(value) #value
 #define EMEX64VM_STRINGIFY(value) EMEX64VM_STRINGIFY_IMPL(value)
 
-#define EMEX64VM_CHIP_IDENTIFIER "e64" EMEX64VM_STRINGIFY(E64VM_CPU_MODEL) "ap"
+#define EMEX64VM_CHIP_IDENTIFIER "e64" EMEX64VM_STRINGIFY(E64VM_CPU_MODEL)
 
-#define EMEX64VM_BOOTROM_SERVER "https://gs.emexlabs.org/rom/"
+#define EMEX64VM_BOOTROM_SERVER "https://gs.emexlabs.org/roms/"
 #define EMEX64VM_BOOTROM_FILENAME "securerom.img"
 #define EMEX64VM_BOOTROM_MAX_SIZE 0x40000ULL
 
@@ -236,7 +236,7 @@ static char *emex64vm_bootrom_resolve(void)
         return path;
     }
 
-    const char *url = EMEX64VM_BOOTROM_SERVER EMEX64VM_CHIP_IDENTIFIER "/" EMEX64VM_BOOTROM_FILENAME;
+    const char *url = EMEX64VM_BOOTROM_SERVER EMEX64VM_CHIP_IDENTIFIER ".bin";
     fprintf(stderr, "Downloading SecureROM for %s...\n", EMEX64VM_CHIP_IDENTIFIER);
     if(curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
     {
