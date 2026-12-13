@@ -71,3 +71,31 @@ E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef)
 
     return (E64SysCfgRef)sysCfg;
 }
+
+void __E64SysCfgReset(E64SysCfgRef sysCfgRef)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)sysCfgRef;
+    if(sysCfg == NULL)
+    {
+        return;
+    }
+
+    /* it is unlocked again! */
+    sysCfg->wcfg.locked = false;
+}
+
+E64MMIORegionRef E64SysCfgCopyMMIORegion(EFAllocatorRef allocatorRef,
+                                         E64SysCfgRef sysCfgRef)
+{
+    if(sysCfgRef == NULL)
+    {
+        return NULL;
+    }
+
+    if(allocatorRef == NULL)
+    {
+        allocatorRef = EFGetAllocator(sysCfgRef);
+    }
+
+    return E64MMIORegionCreate(allocatorRef, EMEX64_SYSCFG_BASE, EMEX64_SYSCFG_SIZE, sysCfgRef, NULL, NULL, (E64MMIOResetFn)__E64SysCfgReset);
+}

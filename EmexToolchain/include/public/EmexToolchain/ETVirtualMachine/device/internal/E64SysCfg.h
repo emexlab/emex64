@@ -77,4 +77,7 @@ EFTypeID E64SysCfgGetTypeID(void);
 
 E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef);
 
+/* fuck, the darwin DNA actually says this shall be E64SysCfgCreateMMIORegion */
+E64MMIORegionRef E64SysCfgCopyMMIORegion(EFAllocatorRef allocatorRef, E64SysCfgRef sysCfgRef);
+
 #endif /* E64SYSCFG_H */
