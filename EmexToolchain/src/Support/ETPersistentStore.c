@@ -194,7 +194,7 @@ EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store,
     }
 
     EFAUTOREL EFURLRef fullURL = EFURLCreateByAppendingPathComponent(allocator, url, name);
-    if(fullURL)
+    if(fullURL == NULL)
     {
         return NULL;
     }
