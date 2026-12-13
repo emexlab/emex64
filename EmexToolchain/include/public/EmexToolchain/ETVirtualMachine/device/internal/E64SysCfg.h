@@ -25,37 +25,56 @@
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/base.h>
 #include <EmexToolchain/ETVirtualMachine/E64MMIOBus.h>
+#ifdef ET_PRIVATE
+#include <EmexToolchain/ETVirtualMachine/device/internal/__E64SysCfg.h>
+#endif /* ET_PRIVATE */
 
 #define EMEX64_SYSCFG_SIZE              (EMEX64_PAGE_SIZE * 2)
 
 /* RCFG (Read-Only Configuration (OTP)) */
-#define EMEX64_SYSCFG_RCFG_REG_MVER     0x00
-#define EMEX64_SYSCFG_RCFG_REG_ECID     0x08
-#define EMEX64_SYSCFG_RCFG_REG_CPID     0x10
-#define EMEX64_SYSCFG_RCFG_REG_BDID     0x18
-#define EMEX64_SYSCFG_RCFG_REG_CPRO     0x20
-#define EMEX64_SYSCFG_RCFG_REG_CSEC     0x28
-#define EMEX64_SYSCFG_RCFG_REG_CEPO     0x30
-#define EMEX64_SYSCFG_RCFG_REG_SDOM     0x38
-#define EMEX64_SYSCFG_RCFG_REG_CPRV     0x40
+#define EMEX64_SYSCFG_RCFG_REG_MVER         0x00
+#define EMEX64_SYSCFG_RCFG_REG_ECID         0x08
+#define EMEX64_SYSCFG_RCFG_REG_CPID         0x10
+#define EMEX64_SYSCFG_RCFG_REG_BDID         0x18
+#define EMEX64_SYSCFG_RCFG_REG_CPRO         0x20
+#define EMEX64_SYSCFG_RCFG_REG_CSEC         0x28
+#define EMEX64_SYSCFG_RCFG_REG_CEPO         0x30
+#define EMEX64_SYSCFG_RCFG_REG_SDOM         0x38
+#define EMEX64_SYSCFG_RCFG_REG_CPRV         0x40
 
 /* WCFG (Writable Configuration) */
-#define EMEX64_SYSCFG_WCFG_REG_LOCK     0x00
-#define EMEX64_SYSCFG_WCFG_REG_SRNM     0x08
-#define EMEX64_SYSCFG_WCFG_REG_OBSN     0x18
-#define EMEX64_SYSCFG_WCFG_REG_MODL     0x38
-#define EMEX64_SYSCFG_WCFG_REG_REGN     0x48
-#define EMEX64_SYSCFG_WCFG_REG_BREV     0x50
-#define EMEX64_SYSCFG_WCFG_REG_WMAC     0x58
-#define EMEX64_SYSCFG_WCFG_REG_BMAC     0x60
-#define EMEX64_SYSCFG_WCFG_REG_EMAC     0x68
-#define EMEX64_SYSCFG_WCFG_REG_DCLR     0x70
-#define EMEX64_SYSCFG_WCFG_REG_CSRL     0x78
+#define EMEX64_SYSCFG_WCFG_REG_LOCK         0x00
+#define EMEX64_SYSCFG_WCFG_REG_SRNM         0x08
+#define EMEX64_SYSCFG_WCFG_REG_OBSN         0x18
+#define EMEX64_SYSCFG_WCFG_REG_MODL         0x38
+#define EMEX64_SYSCFG_WCFG_REG_REGN         0x48
+#define EMEX64_SYSCFG_WCFG_REG_BREV         0x50
+#define EMEX64_SYSCFG_WCFG_REG_WMAC         0x58
+#define EMEX64_SYSCFG_WCFG_REG_BMAC         0x60
+#define EMEX64_SYSCFG_WCFG_REG_EMAC         0x68
+#define EMEX64_SYSCFG_WCFG_REG_DCLR         0x70
+#define EMEX64_SYSCFG_WCFG_REG_CSRL         0x78
 
-#define EMEX64_SYSCFG_MVER              0x00    /* this is version 0 obviously */
+/* RCFG Usual Values */
+#define EMEX64_SYSCFG_CPRO_DEVELOPMENT      0x00
+#define EMEX64_SYSCFG_CPRO_PRODUCTION       0x01
+#define EMEX64_SYSCFG_CPRO_DEFAULT          EMEX64_SYSCFG_CPRO_PRODUCTION
+
+#define EMEX64_SYSCFG_CSEC_ENFORCE_CS       (1ULL << 0)
+#define EMEX64_SYSCFG_CSEC_ENFORCE_NONCE    (1ULL << 1)
+/* hopefully I can imagine more later */
+#define EMEX64_SYSCFG_CSEC_DEFAULT          (EMEX64_SYSCFG_CSEC_ENFORCE_CS | EMEX64_SYSCFG_CSEC_ENFORCE_NONCE)
+
+#define EMEX64_SYSCFG_CEPO_DEFAULT          0x00
+#define EMEX64_SYSCFG_SDOM_DEFAULT          0x00
+#define EMEX64_SYSCFG_CPRV_DEFAULT          0x00
+
+#define EMEX64_SYSCFG_MVER                  0x00    /* this is version 0 obviously */
 
 typedef struct __E64SysCfg *E64SysCfgRef;
 
 EFTypeID E64SysCfgGetTypeID(void);
+
+E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef);
 
 #endif /* E64SYSCFG_H */

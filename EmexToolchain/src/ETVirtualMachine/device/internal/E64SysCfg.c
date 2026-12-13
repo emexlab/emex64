@@ -23,6 +23,7 @@
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
+#include <EmexToolchain/ETVirtualMachine/E64Core.h>
 
 static EFClassDefinitionV4 E64SysCfgClass = {
     .header = {
@@ -48,4 +49,25 @@ EFTypeID E64SysCfgGetTypeID(void)
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, __E64SysCfgRegisterClass);
     return E64SysCfgClass.header.typeID;
+}
+
+E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)EFObjectCreate(allocatorRef, E64SysCfgGetTypeID(), (EFIndex)sizeof(struct __E64SysCfg));
+    if(sysCfg == NULL)
+    {
+        return NULL;
+    }
+
+    /* setting default rcfg */
+    sysCfg->rcfg.exclusiveChipIdentifier = 0x0;
+    sysCfg->rcfg.chipIdentifier = E64VM_CPU_MODEL;
+    sysCfg->rcfg.boardIdentifier = 0x0;
+    sysCfg->rcfg.chipProductionType = EMEX64_SYSCFG_CPRO_DEFAULT;
+    sysCfg->rcfg.chipSecureBootEnforcement = EMEX64_SYSCFG_CSEC_DEFAULT;
+    sysCfg->rcfg.chipEpoch = EMEX64_SYSCFG_CEPO_DEFAULT;
+    sysCfg->rcfg.securityDomain = EMEX64_SYSCFG_SDOM_DEFAULT;
+    sysCfg->rcfg.chipRevision = EMEX64_SYSCFG_CPRV_DEFAULT;
+
+    return (E64SysCfgRef)sysCfg;
 }

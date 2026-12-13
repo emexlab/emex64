@@ -65,6 +65,4 @@ typedef struct __E64SysCfg {
     } wcfg;
 } *__E64SysCfg;
 
-
-
 #endif /* __E64SYSCFG_H */
