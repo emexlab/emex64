@@ -57,6 +57,7 @@ static void __E64MachineDeinit(EFObjectRef machineRef)
     EFReleaseTry(machine->memory);
     EFReleaseTry(machine->mmioBus);
     EFReleaseTry(machine->interruptController);
+    EFReleaseTry(machine->systemConfiguration);
     if(machine->timer != NULL)
     {
         emex64_timer_dealloc(machine->timer);
@@ -357,8 +358,8 @@ E64MachineRef E64MachineCreateWithOptions(EFAllocatorRef allocatorRef,
         return NULL;
     }
 
-    EFAUTOREL E64SysCfgRef systemConfiguration = E64SysCfgCreate(allocatorRef);
-    EFAUTOREL E64MMIORegionRef mmioRegion = E64SysCfgCopyMMIORegion(allocatorRef, systemConfiguration);
+    machine->systemConfiguration = E64SysCfgCreate(allocatorRef);
+    EFAUTOREL E64MMIORegionRef mmioRegion = E64SysCfgCopyMMIORegion(allocatorRef, machine->systemConfiguration);
     if(!E64MMIOBusRegisterRegion(machine->mmioBus, mmioRegion))
     {
         return NULL;
