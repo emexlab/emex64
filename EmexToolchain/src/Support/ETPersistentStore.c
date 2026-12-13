@@ -205,5 +205,5 @@ EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store,
         return NULL;
     }
 
-    return EFFileCreateWithURL(allocator, EFFilePolicyOutData, fullURL);
+    return EFFileCreateWithURL(allocator, EFFilePolicyGeneric, fullURL);
 }
