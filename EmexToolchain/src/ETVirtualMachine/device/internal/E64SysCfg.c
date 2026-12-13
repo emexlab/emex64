@@ -31,7 +31,76 @@ static UInt64 __E64SysCfgMMIORead(E64CoreRef core,
                                   EFSize size)
 {
     __E64SysCfg sysCfg = (__E64SysCfg)device;
-    return 0;
+
+    /*
+     * read-only chills on the first page
+     * for the writable one we need more
+     * math.
+     */
+    switch(offset)
+    {
+        case EMEX64_SYSCFG_RCFG_REG_MVER:
+            return 0;   /* this is the VM's info */
+        case EMEX64_SYSCFG_RCFG_REG_ECID:
+            return sysCfg->rcfg.exclusiveChipIdentifier;
+        case EMEX64_SYSCFG_RCFG_REG_CPID:
+            return sysCfg->rcfg.chipIdentifier;
+        case EMEX64_SYSCFG_RCFG_REG_BDID:
+            return sysCfg->rcfg.boardIdentifier;
+        case EMEX64_SYSCFG_RCFG_REG_CPRO:
+            return sysCfg->rcfg.chipProductionType;
+        case EMEX64_SYSCFG_RCFG_REG_CSEC:
+            return sysCfg->rcfg.chipSecureBootEnforcement;
+        case EMEX64_SYSCFG_RCFG_REG_CEPO:
+            return sysCfg->rcfg.chipEpoch;
+        case EMEX64_SYSCFG_RCFG_REG_SDOM:
+            return sysCfg->rcfg.securityDomain;
+        case EMEX64_SYSCFG_RCFG_REG_CPRV:
+            return sysCfg->rcfg.chipRevision;
+        default:
+            break;
+    }
+
+    /*
+     * will bring the offset hopefully down
+     * to writable configuration.
+     */
+    offset -= EMEX64_PAGE_SIZE;
+
+    /* and a shit ton of other math */
+    switch(offset)
+    {
+        case EMEX64_SYSCFG_WCFG_REG_LOCK:
+            return sysCfg->wcfg.locked;
+        case EMEX64_SYSCFG_WCFG_REG_SRNM:
+        case (EMEX64_SYSCFG_WCFG_REG_SRNM + 8):
+            return sysCfg->wcfg.serialNumber[(offset - EMEX64_SYSCFG_WCFG_REG_SRNM) / 8];
+        case EMEX64_SYSCFG_WCFG_REG_OBSN:
+        case (EMEX64_SYSCFG_WCFG_REG_OBSN + 8):
+        case (EMEX64_SYSCFG_WCFG_REG_OBSN + 16):
+        case (EMEX64_SYSCFG_WCFG_REG_OBSN + 24):
+            return sysCfg->wcfg.openBoardSerialNumber[(offset - EMEX64_SYSCFG_WCFG_REG_OBSN) / 8];
+        case EMEX64_SYSCFG_WCFG_REG_MODL:
+        case (EMEX64_SYSCFG_WCFG_REG_MODL + 8):
+            return sysCfg->wcfg.hardwareModel[(offset - EMEX64_SYSCFG_WCFG_REG_MODL) / 8];
+        case EMEX64_SYSCFG_WCFG_REG_REGN:
+            return sysCfg->wcfg.regionCode;
+        case EMEX64_SYSCFG_WCFG_REG_BREV:
+            return sysCfg->wcfg.openBoardRevision;
+        case EMEX64_SYSCFG_WCFG_REG_WMAC:
+            return sysCfg->wcfg.wirelessMac;
+        case EMEX64_SYSCFG_WCFG_REG_BMAC:
+            return sysCfg->wcfg.bluetoothMac;
+        case EMEX64_SYSCFG_WCFG_REG_EMAC:
+            return sysCfg->wcfg.ethernetMac;
+        case EMEX64_SYSCFG_WCFG_REG_DCLR:
+            return sysCfg->wcfg.bezelColor;
+        case EMEX64_SYSCFG_WCFG_REG_CSRL:
+        case (EMEX64_SYSCFG_WCFG_REG_CSRL + 8):
+            return sysCfg->wcfg.componentSerials[(offset - EMEX64_SYSCFG_WCFG_REG_CSRL) / 8];
+        default:
+            return 0;
+    }
 }
 
 static void __E64SysCfgMMIOWrite(E64CoreRef core,
@@ -40,7 +109,7 @@ static void __E64SysCfgMMIOWrite(E64CoreRef core,
                                  UInt64 value,
                                  EFSize size)
 {
-    __E64SysCfg sysCfg = (__E64SysCfg)device;
+    /* __E64SysCfg sysCfg = (__E64SysCfg)device; */
 }
 
 static EFClassDefinitionV4 E64SysCfgClass = {

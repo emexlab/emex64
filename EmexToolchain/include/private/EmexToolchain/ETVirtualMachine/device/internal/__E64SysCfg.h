@@ -56,8 +56,9 @@ typedef struct __E64SysCfg {
         UInt64 serialNumber[2];
         UInt64 openBoardSerialNumber[4];
         UInt64 hardwareModel[2];
+        UInt64 regionCode;
         UInt64 openBoardRevision;
-        UInt64 wirellesMac;
+        UInt64 wirelessMac;
         UInt64 bluetoothMac;
         UInt64 ethernetMac;
         UInt64 bezelColor;

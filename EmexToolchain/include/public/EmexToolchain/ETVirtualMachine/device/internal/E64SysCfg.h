@@ -29,7 +29,7 @@
 #include <EmexToolchain/ETVirtualMachine/device/internal/__E64SysCfg.h>
 #endif /* ET_PRIVATE */
 
-#define EMEX64_SYSCFG_SIZE              (EMEX64_PAGE_SIZE * 2)
+#define EMEX64_SYSCFG_SIZE                  (EMEX64_PAGE_SIZE * 2)
 
 /* RCFG (Read-Only Configuration (OTP)) */
 #define EMEX64_SYSCFG_RCFG_REG_MVER         0x00
