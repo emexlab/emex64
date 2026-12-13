@@ -19,8 +19,33 @@
  * along with emex64. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <pthread.h>
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
 
+static EFClassDefinitionV4 E64SysCfgClass = {
+    .header = {
+        .version = 4,
+        .typeID = kEFTypeIDNone,
+        .name = EFSTR_FILESCOPE("E64SysCfg"),
+    },
+    .init = NULL,
+    .deinit = NULL,
+    .equal = NULL,
+    .hash = NULL,
+    .copyDescription = NULL,
+    .copyDebugDescription = NULL,
+};
 
+static void __E64SysCfgRegisterClass(void)
+{
+    EFClassRegister(&E64SysCfgClass);
+}
+
+EFTypeID E64SysCfgGetTypeID(void)
+{
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, __E64SysCfgRegisterClass);
+    return E64SysCfgClass.header.typeID;
+}

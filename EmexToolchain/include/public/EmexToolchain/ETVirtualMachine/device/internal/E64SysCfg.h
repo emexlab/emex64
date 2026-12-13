@@ -56,4 +56,6 @@
 
 typedef struct __E64SysCfg *E64SysCfgRef;
 
+EFTypeID E64SysCfgGetTypeID(void);
+
 #endif /* E64SYSCFG_H */
