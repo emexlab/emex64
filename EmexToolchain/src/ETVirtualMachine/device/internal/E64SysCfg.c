@@ -101,7 +101,51 @@ static void __E64SysCfgMMIOWrite(E64CoreRef core,
                                  UInt64 value,
                                  EFSize size)
 {
-    /* __E64SysCfg sysCfg = (__E64SysCfg)device; */
+    __E64SysCfg sysCfg = (__E64SysCfg)device;
+
+    if(sysCfg->wcfg.locked)
+    {
+        /* it is locked */
+        return;
+    }
+
+    /* the same math but for writing */
+    switch(offset)
+    {
+        /* writable config */
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_LOCK:
+            sysCfg->wcfg.locked = (Boolean)value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_SRNM:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_SRNM + 8):
+            sysCfg->wcfg.serialNumber[(offset - (EMEX64_SYSCFG_WCFG_REG_SRNM - EMEX64_PAGE_SIZE)) / 8] = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_OBSN:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 8):
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 16):
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 24):
+            sysCfg->wcfg.openBoardSerialNumber[(offset - (EMEX64_SYSCFG_WCFG_REG_OBSN - EMEX64_PAGE_SIZE)) / 8] = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_MODL:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_MODL + 8):
+            sysCfg->wcfg.hardwareModel[(offset - (EMEX64_SYSCFG_WCFG_REG_MODL - EMEX64_PAGE_SIZE)) / 8] = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_REGN:
+            sysCfg->wcfg.regionCode = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_BREV:
+            sysCfg->wcfg.openBoardRevision = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_WMAC:
+            sysCfg->wcfg.wirelessMac = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_BMAC:
+            sysCfg->wcfg.bluetoothMac = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_EMAC:
+            sysCfg->wcfg.ethernetMac = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_DCLR:
+            sysCfg->wcfg.bezelColor = value;
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_CSRL:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_CSRL + 8):
+            sysCfg->wcfg.componentSerials[(offset - (EMEX64_SYSCFG_WCFG_REG_CSRL - EMEX64_PAGE_SIZE)) / 8] = value;
+
+        /* neither */
+        default:
+            return;
+    }
 }
 
 static EFClassDefinitionV4 E64SysCfgClass = {
