@@ -190,7 +190,7 @@ EFFileRef ETPersistentStoreCreateFileForName(ETPersistentStoreRef store,
     EFAllocatorRef allocator = EFGetAllocator(store);
     if(persistentStore->path == NULL)
     {
-        EFAUTOREL EFURLRef fakeURL = EFURLCreateWithString(allocator, EFSTR("/IMAGINATION"));
+        EFAUTOREL EFURLRef fakeURL = EFURLCreateWithString(allocator, EFSTR("/IMAGINATION"));   /* like the SpongeBob meme */
         return EFFileCreateUnsavedWithString(allocator, EFFilePolicyInNoCreate, fakeURL, EFSTR(""));
     }
 
