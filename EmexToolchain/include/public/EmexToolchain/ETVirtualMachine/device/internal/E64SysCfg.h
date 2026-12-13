@@ -80,4 +80,9 @@ E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef);
 /* fuck, the darwin DNA actually says this shall be E64SysCfgCreateMMIORegion */
 E64MMIORegionRef E64SysCfgCopyMMIORegion(EFAllocatorRef allocatorRef, E64SysCfgRef sysCfgRef);
 
+UInt64 E64SysCfgGetMappingVersion(void);
+
+UInt64 E64SysCfgGetExclusiveChipIdentifier(E64SysCfgRef sysCfgRef);
+void E64SysCfgSetExclusiveChipIdentifier(E64SysCfgRef sysCfgRef, UInt64 exclusiveChipIdentifier);
+
 #endif /* E64SYSCFG_H */

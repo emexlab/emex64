@@ -27,6 +27,11 @@
 #include <EmexToolchain/Support/diagnostic/log.h>
 #include <EmexToolchain/Support/parser.h>
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
+#include <EmexToolchain/ETVirtualMachine/E64Memory.h>
+#include <EmexToolchain/ETVirtualMachine/E64MMIOBus.h>
+#include <EmexToolchain/ETVirtualMachine/E64MMIORegion.h>
+#include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
+#include <EmexToolchain/ETVirtualMachine/device/base.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -670,12 +675,31 @@ SInt32 main(SInt32 argc, char *argv[])
         return 1;
     }
 
+    /* find MMIO Bus for the ecid injection */
+    E64MMIOBusRef mmioBus = E64MachineGetMMIOBus(machine);
+    if(mmioBus == NULL)
+    {
+        diag_error(NULL, "failed to aquire mmio bus from machine");
+        return 1;
+    }
+
     /* loading firmware from file */
     E64MemoryRef memory = E64MachineGetMemory(machine);
     if(memory == NULL)
     {
         diag_error(NULL, "failed to aquire memory from machine");
         return 1;
+    }
+
+    /* setting syscfg type of shit */
+    E64MMIORegionRef sysCfgRegion = E64MMIOBusGetRegionForAddress(mmioBus, EMEX64_SYSCFG_BASE);
+    if(sysCfgRegion != NULL)
+    {
+        E64SysCfgRef sysCfg = E64MMIORegionGetDevice(sysCfgRegion);
+        if(sysCfg != NULL && EFGetTypeID(sysCfg) == E64SysCfgGetTypeID())
+        {
+            E64SysCfgSetExclusiveChipIdentifier(sysCfg, machineOptions.ecid);
+        }
     }
 
     if(firmware_image_path != NULL)

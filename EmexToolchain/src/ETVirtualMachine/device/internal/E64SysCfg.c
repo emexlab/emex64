@@ -233,3 +233,31 @@ E64MMIORegionRef E64SysCfgCopyMMIORegion(EFAllocatorRef allocatorRef,
 
     return E64MMIORegionCreate(allocatorRef, EMEX64_SYSCFG_BASE, EMEX64_SYSCFG_SIZE, sysCfgRef, __E64SysCfgMMIORead, __E64SysCfgMMIOWrite, (E64MMIOResetFn)__E64SysCfgReset);
 }
+
+UInt64 E64SysCfgGetMappingVersion(void)
+{
+    return EMEX64_SYSCFG_MVER;
+}
+
+UInt64 E64SysCfgGetExclusiveChipIdentifier(E64SysCfgRef sysCfgRef)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)sysCfgRef;
+    if(sysCfg == NULL)
+    {
+        return 0;
+    }
+
+    return sysCfg->rcfg.exclusiveChipIdentifier;
+}
+
+void E64SysCfgSetExclusiveChipIdentifier(E64SysCfgRef sysCfgRef,
+                                         UInt64 exclusiveChipIdentifier)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)sysCfgRef;
+    if(sysCfg == NULL)
+    {
+        return;
+    }
+
+    sysCfg->rcfg.exclusiveChipIdentifier = exclusiveChipIdentifier;
+}
