@@ -19,9 +19,34 @@
  * along with emex64. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef EMEX64VM_DEVICE_SYSCFG_H
-#define EMEX64VM_DEVICE_SYSCFG_H
+#ifndef E64SYSCFG_H
+#define E64SYSCFG_H
 
 #include <EmexFoundation/EmexFoundation.h>
+#include <EmexToolchain/ETVirtualMachine/device/base.h>
+#include <EmexToolchain/ETVirtualMachine/E64MMIOBus.h>
 
-#endif /* EMEX64VM_DEVICE_SYSCFG_H */
+#define EMEX64_SYSCFG_SIZE              (EMEX64_PAGE_SIZE * 2)
+
+/* RCFG (Read-Only Configuration (OTP)) */
+#define EMEX64_SYSCFG_RCFG_REG_MVER     0x00
+#define EMEX64_SYSCFG_RCFG_REG_ECID     0x08
+#define EMEX64_SYSCFG_RCFG_REG_CPID     0x10
+#define EMEX64_SYSCFG_RCFG_REG_BDID     0x18
+#define EMEX64_SYSCFG_RCFG_REG_CPRO     0x20
+#define EMEX64_SYSCFG_RCFG_REG_CSEC     0x28
+
+/* WCFG (Writable Configuration) */
+#define EMEX64_SYSCFG_WCFG_REG_LOCK     0x00
+#define EMEX64_SYSCFG_WCFG_REG_SRNM     0x08
+#define EMEX64_SYSCFG_WCFG_REG_OBSN     0x18
+#define EMEX64_SYSCFG_WCFG_REG_MODL     0x38
+#define EMEX64_SYSCFG_WCFG_REG_REGN     0x48
+#define EMEX64_SYSCFG_WCFG_REG_BREV     0x50
+#define EMEX64_SYSCFG_WCFG_REG_WMAC     0x58
+#define EMEX64_SYSCFG_WCFG_REG_BMAC     0x60
+#define EMEX64_SYSCFG_WCFG_REG_EMAC     0x68
+#define EMEX64_SYSCFG_WCFG_REG_DCLR     0x70
+#define EMEX64_SYSCFG_WCFG_REG_CSRL     0x78
+
+#endif /* E64SYSCFG_H */
