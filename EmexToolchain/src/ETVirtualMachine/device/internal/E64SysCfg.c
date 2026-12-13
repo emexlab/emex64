@@ -25,6 +25,24 @@
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
 #include <EmexToolchain/ETVirtualMachine/E64Core.h>
 
+static UInt64 __E64SysCfgMMIORead(E64CoreRef core,
+                                  void *device,
+                                  UInt64 offset,
+                                  EFSize size)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)device;
+    return 0;
+}
+
+static void __E64SysCfgMMIOWrite(E64CoreRef core,
+                                 void *device,
+                                 UInt64 offset,
+                                 UInt64 value,
+                                 EFSize size)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)device;
+}
+
 static EFClassDefinitionV4 E64SysCfgClass = {
     .header = {
         .version = 4,
@@ -97,5 +115,5 @@ E64MMIORegionRef E64SysCfgCopyMMIORegion(EFAllocatorRef allocatorRef,
         allocatorRef = EFGetAllocator(sysCfgRef);
     }
 
-    return E64MMIORegionCreate(allocatorRef, EMEX64_SYSCFG_BASE, EMEX64_SYSCFG_SIZE, sysCfgRef, NULL, NULL, (E64MMIOResetFn)__E64SysCfgReset);
+    return E64MMIORegionCreate(allocatorRef, EMEX64_SYSCFG_BASE, EMEX64_SYSCFG_SIZE, sysCfgRef, __E64SysCfgMMIORead, __E64SysCfgMMIOWrite, (E64MMIOResetFn)__E64SysCfgReset);
 }
