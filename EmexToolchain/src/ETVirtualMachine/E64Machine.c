@@ -29,6 +29,7 @@
 #include <EmexToolchain/ETVirtualMachine/device/board/rtc.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/cpuid.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/timer.h>
+#include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/uart.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/controller/8042.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/display.h>
@@ -320,13 +321,13 @@ E64MachineRef E64MachineCreateWithOptions(EFAllocatorRef allocatorRef,
         }
     }
 
-    EFAUTOREL E64MMIORegionRef CPUIDRegion = E64MMIORegionCreate(NULL, EMEX64_CPUID_BASE, EMEX64_CPUID_SIZE, NULL, emex64_cpuid_read, NULL, NULL);
+    EFAUTOREL E64MMIORegionRef CPUIDRegion = E64MMIORegionCreate(allocatorRef, EMEX64_CPUID_BASE, EMEX64_CPUID_SIZE, NULL, emex64_cpuid_read, NULL, NULL);
     if(CPUIDRegion == NULL || !E64MMIOBusRegisterRegion(machine->mmioBus, CPUIDRegion))
     {
         return NULL;
     }
 
-    EFAUTOREL E64MMIORegionRef RTCMMIORegion = E64MMIORegionCreate(NULL, EMEX64_RTC_BASE, EMEX64_RTC_SIZE, NULL, emex64_rtc_read, NULL, NULL);
+    EFAUTOREL E64MMIORegionRef RTCMMIORegion = E64MMIORegionCreate(allocatorRef, EMEX64_RTC_BASE, EMEX64_RTC_SIZE, NULL, emex64_rtc_read, NULL, NULL);
     if(RTCMMIORegion == NULL || !E64MMIOBusRegisterRegion(machine->mmioBus, RTCMMIORegion))
     {
         return NULL;
@@ -338,20 +339,27 @@ E64MachineRef E64MachineCreateWithOptions(EFAllocatorRef allocatorRef,
         return NULL;
     }
 
-    EFAUTOREL E64MMIORegionRef NVRAMRegion = E64MMIORegionCreate(NULL, EMEX64_NVRAM_BASE, EMEX64_NVRAM_SIZE, machine->nvram, emex64_nvram_read, emex64_nvram_write, NULL);
+    EFAUTOREL E64MMIORegionRef NVRAMRegion = E64MMIORegionCreate(allocatorRef, EMEX64_NVRAM_BASE, EMEX64_NVRAM_SIZE, machine->nvram, emex64_nvram_read, emex64_nvram_write, NULL);
     if(NVRAMRegion == NULL || !E64MMIOBusRegisterRegion(machine->mmioBus, NVRAMRegion))
     {
         return NULL;
     }
 
-    EFAUTOREL E64MMIORegionRef MCRegion = E64MMIORegionCreate(NULL, EMEX64_MC_BASE, EMEX64_MC_SIZE, NULL, emex64_mc_read, emex64_mc_write, NULL);
+    EFAUTOREL E64MMIORegionRef MCRegion = E64MMIORegionCreate(allocatorRef, EMEX64_MC_BASE, EMEX64_MC_SIZE, NULL, emex64_mc_read, emex64_mc_write, NULL);
     if(MCRegion == NULL || !E64MMIOBusRegisterRegion(machine->mmioBus, MCRegion))
     {
         return NULL;
     }
 
-    EFAUTOREL E64MMIORegionRef PlatformRegion = E64MMIORegionCreate(NULL, EMEX64_PLATFORM_BASE, EMEX64_PLATFORM_SIZE, NULL, emex64_platform_read, emex64_platform_write, NULL);
+    EFAUTOREL E64MMIORegionRef PlatformRegion = E64MMIORegionCreate(allocatorRef, EMEX64_PLATFORM_BASE, EMEX64_PLATFORM_SIZE, NULL, emex64_platform_read, emex64_platform_write, NULL);
     if(PlatformRegion == NULL || !E64MMIOBusRegisterRegion(machine->mmioBus, PlatformRegion))
+    {
+        return NULL;
+    }
+
+    EFAUTOREL E64SysCfgRef systemConfiguration = E64SysCfgCreate(allocatorRef);
+    EFAUTOREL E64MMIORegionRef mmioRegion = E64SysCfgCopyMMIORegion(allocatorRef, systemConfiguration);
+    if(!E64MMIOBusRegisterRegion(machine->mmioBus, mmioRegion))
     {
         return NULL;
     }
