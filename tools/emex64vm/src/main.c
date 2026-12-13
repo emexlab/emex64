@@ -353,6 +353,41 @@ static char *emex64vm_bootrom_resolve(void)
     return path;
 }
 
+static char *emex64vm_legacy_nvram_resolve(const char *firmwarePath,
+                                           Boolean usingDefaultBootrom)
+{
+    const char *base = firmwarePath;
+    const char *suffix = ".nvram";
+    if(usingDefaultBootrom)
+    {
+        base = getenv("HOME");
+        suffix = "/.emex64vm/rom.nvram";
+    }
+
+    if(base == NULL || base[0] == '\0')
+    {
+        errno = EINVAL;
+        return NULL;
+    }
+
+    size_t baseLength = strlen(base);
+    size_t suffixLength = strlen(suffix) + 1;
+    if(baseLength > SIZE_MAX - suffixLength)
+    {
+        errno = ENAMETOOLONG;
+        return NULL;
+    }
+
+    size_t length = baseLength + suffixLength;
+    char *path = malloc(length);
+    if(path != NULL)
+    {
+        snprintf(path, length, "%s%s", base, suffix);
+    }
+
+    return path;
+}
+
 SInt32 main(SInt32 argc, char *argv[])
 {
     const char *firmware_image_path = NULL;
@@ -385,7 +420,9 @@ SInt32 main(SInt32 argc, char *argv[])
              */
             fprintf(stderr, "  --persistent-store <path>\n");
             fprintf(stderr, "                         Directory for persistent MMIO device state.\n");
-            fprintf(stderr, "                         If omitted, device state is kept in memory.\n");
+            fprintf(stderr, "                         Default: <bootrom path>.nvram, or\n");
+            fprintf(stderr, "                         ~/.emex64vm/rom.nvram for the default SecureROM.\n");
+            fprintf(stderr, "                         Existing legacy NVRAM files are migrated automatically.\n");
             fprintf(stderr, "  -m:[kb|mb|gb] <size>   Providing memory size, this size will later be allocated\n");
             fprintf(stderr, "                         for the machine.\n");
             fprintf(stderr, "  --sata <image path>    Attaches a disk image to the next free port of the SATA\n");
@@ -706,7 +743,7 @@ SInt32 main(SInt32 argc, char *argv[])
 
             if(legacy_nvram_path)
             {
-                diag_warn(NULL, "--nvram is deprecated, use --persistent-store");
+                diag_warn(NULL, "--nvram is deprecated, use --persistent-store instead");
             }
         }
         else
@@ -736,21 +773,36 @@ SInt32 main(SInt32 argc, char *argv[])
         firmware_image_path = default_bootrom_path;
     }
 
+    char *implicit_nvram_path = NULL;
+    if(persistent_store_path == NULL)
+    {
+        implicit_nvram_path = emex64vm_legacy_nvram_resolve(firmware_image_path, default_bootrom_path != NULL);
+        if(implicit_nvram_path == NULL)
+        {
+            diag_error(NULL, "failed to resolve default NVRAM path: %s", strerror(errno));
+            free(default_bootrom_path);
+            return 1;
+        }
+
+        persistent_store_path = implicit_nvram_path;
+        legacy_nvram_path = true;
+    }
+
     if(legacy_nvram_path && !emex64vm_migrate_nvram(persistent_store_path))
     {
         diag_error(NULL, "failed to migrate legacy NVRAM '%s': %s", persistent_store_path, strerror(errno));
+        free(implicit_nvram_path);
+        free(default_bootrom_path);
         return 1;
     }
 
-    EFAUTOREL EFStringRef persistentStorePath = NULL;
-    if(persistent_store_path != NULL)
+    EFAUTOREL EFStringRef persistentStorePath = EFStringCreateWithCString(kEFAllocatorDefault, persistent_store_path, kEFStringEncodingUTF8);
+    free(implicit_nvram_path);
+    if(persistentStorePath == NULL)
     {
-        persistentStorePath = EFStringCreateWithCString(kEFAllocatorDefault, persistent_store_path, kEFStringEncodingUTF8);
-        if(persistentStorePath == NULL)
-        {
-            diag_error(NULL, "failed to create persistent store path");
-            return 1;
-        }
+        diag_error(NULL, "failed to create persistent store path");
+        free(default_bootrom_path);
+        return 1;
     }
 
     EFAUTOREL ETPersistentStoreRef persistentStore = ETPersistentStoreCreateAtPath(kEFAllocatorDefault, persistentStorePath);
