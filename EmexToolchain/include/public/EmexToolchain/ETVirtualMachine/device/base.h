@@ -40,6 +40,8 @@
 #define EMEX64_CPUID_BASE           (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 10))    /* Central Processing Unit Identification */
 #define EMEX64_NVRAM_BASE           (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 11))    /* Non Volatile Random Access Memory */
 #define EMEX64_UDC_BASE             (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 32))    /* USB Device Controller */
+#define EMEX64_SYSCFG_BASE          (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 33))    /* System Configuration */
+#define EMEX64_LLBF_BASE            (EMEX64_MMIO_BASE + (EMEX64_PAGE_SIZE * 35))    /* Low Level Bootloader Flash */
 
 /* PCIe related crap */
 #define EMEX64_PCIE_ECAM_BASE       (EMEX64_MMIO_BASE + 0x0000000100000000)
