@@ -26,20 +26,8 @@
 
 typedef struct __E64SysCfg {
     EFObject header;
+    EFFileHandleRef persistentHandle;
 
-    /*
-     * later has to be stored in the NVRAM file
-     * (meaning all of this)
-     *
-     * we need a new file like a state file for
-     * all MMIO devices that wanna store mutable
-     * persistent data. We tag memory structures
-     * in that file to give each device a mapping
-     * to persistent data, on CPU reset we then
-     * explicitly flush it, and on CPU reset with
-     * power off.
-     */
-    
     struct {
         UInt64 exclusiveChipIdentifier;
         UInt64 chipIdentifier;

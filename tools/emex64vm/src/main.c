@@ -35,6 +35,8 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <sys/stat.h>
+#include <stdint.h>
+#include <EmexToolchain/Support/ETPersistentStore.h>
 #include <curl/curl.h>
 
 #define EMEX64VM_STRINGIFY_IMPL(value) #value
@@ -69,15 +71,104 @@ static Boolean emex64vm_create_directory(const char *path)
     return stat(path, &status) == 0 && S_ISDIR(status.st_mode);
 }
 
+static Boolean emex64vm_migrate_nvram(const char *path)
+{
+    if(path == NULL || path[0] == '\0')
+    {
+        errno = EINVAL;
+        return false;
+    }
+
+    struct stat status;
+    if(lstat(path, &status) != 0)
+    {
+        return errno == ENOENT;
+    }
+
+    if(S_ISDIR(status.st_mode))
+    {
+        return true;
+    }
+
+    if(!S_ISREG(status.st_mode))
+    {
+        errno = EINVAL;
+        return false;
+    }
+
+    const size_t suffixLength = sizeof(".migration.XXXXXX/nvram");
+    if(strlen(path) > SIZE_MAX - suffixLength)
+    {
+        errno = ENAMETOOLONG;
+        return false;
+    }
+
+    size_t length = strlen(path) + suffixLength;
+    char *temporaryPath = malloc(length);
+    char *backupPath = malloc(length);
+    if(temporaryPath == NULL || backupPath == NULL)
+    {
+        free(temporaryPath);
+        free(backupPath);
+        errno = ENOMEM;
+        return false;
+    }
+
+    snprintf(temporaryPath, length, "%s.migration.XXXXXX", path);
+    if(mkdtemp(temporaryPath) == NULL)
+    {
+        goto fail;
+    }
+
+    snprintf(backupPath, length, "%s/nvram", temporaryPath);
+
+    fprintf(stderr, "Migrating legacy NVRAM '%s' (staging: '%s')\n", path, backupPath);
+    if(rename(path, backupPath) != 0)
+    {
+        int saved_errno = errno;
+        rmdir(temporaryPath);
+        errno = saved_errno;
+        goto fail;
+    }
+
+    if(rename(temporaryPath, path) != 0)
+    {
+        int saved_errno = errno;
+        if(link(backupPath, path) == 0 && unlink(backupPath) == 0)
+        {
+            rmdir(temporaryPath);
+        }
+        else
+        {
+            fprintf(stderr, "NVRAM recovery copy preserved at '%s'\n", backupPath);
+        }
+
+        errno = saved_errno;
+        goto fail;
+    }
+
+    fprintf(stderr, "Migrated NVRAM to '%s/nvram'\n", path);
+    free(temporaryPath);
+    free(backupPath);
+    return true;
+
+fail:
+    {
+        int saved_errno = errno;
+        free(temporaryPath);
+        free(backupPath);
+        errno = saved_errno;
+        return false;
+    }
+}
+
 static Boolean emex64vm_bootrom_is_valid(const char *path)
 {
     struct stat status;
-
     if(stat(path, &status) != 0)
     {
         return false;
     }
-
     return S_ISREG(status.st_mode) && status.st_size > 0 && (UInt64)status.st_size <= EMEX64VM_BOOTROM_MAX_SIZE && access(path, R_OK) == 0;
 }
 
@@ -266,6 +357,7 @@ SInt32 main(SInt32 argc, char *argv[])
 {
     const char *firmware_image_path = NULL;
     const char *persistent_store_path = NULL;
+    Boolean legacy_nvram_path = false;
 
     E64MachineOptions machineOptions = E64MachineOptionsDefault;
     E64MachineSupport machineSupport = E64MachineSupportCurrent;
@@ -600,9 +692,22 @@ SInt32 main(SInt32 argc, char *argv[])
                 return 1;
             }
         }
-        else if(strcmp(argv[i], "--persistent-store") == 0 && i + 1 < argc)
+        else if((strcmp(argv[i], "--persistent-store") == 0 ||
+                 strcmp(argv[i], "--nvram") == 0) && i + 1 < argc)
         {
+            if(persistent_store_path != NULL)
+            {
+                diag_error(NULL, "specify only one persistent store path");
+                return 1;
+            }
+
+            legacy_nvram_path = strcmp(argv[i], "--nvram") == 0;
             persistent_store_path = argv[++i];
+
+            if(legacy_nvram_path)
+            {
+                diag_warn(NULL, "--nvram is deprecated, use --persistent-store");
+            }
         }
         else
         {
@@ -629,6 +734,12 @@ SInt32 main(SInt32 argc, char *argv[])
             return 1;
         }
         firmware_image_path = default_bootrom_path;
+    }
+
+    if(legacy_nvram_path && !emex64vm_migrate_nvram(persistent_store_path))
+    {
+        diag_error(NULL, "failed to migrate legacy NVRAM '%s': %s", persistent_store_path, strerror(errno));
+        return 1;
     }
 
     EFAUTOREL EFStringRef persistentStorePath = NULL;

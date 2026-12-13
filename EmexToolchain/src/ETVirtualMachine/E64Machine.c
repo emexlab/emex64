@@ -377,7 +377,7 @@ create_persistent_store:
         return NULL;
     }
 
-    machine->systemConfiguration = E64SysCfgCreate(allocatorRef);
+    machine->systemConfiguration = E64SysCfgCreate(allocatorRef, machine->persistentStore);
     EFAUTOREL E64MMIORegionRef mmioRegion = E64SysCfgCopyMMIORegion(allocatorRef, machine->systemConfiguration);
     if(!E64MMIOBusRegisterRegion(machine->mmioBus, mmioRegion))
     {

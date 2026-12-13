@@ -24,6 +24,48 @@
 #include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
 #include <EmexToolchain/ETVirtualMachine/E64Machine.h>
 #include <EmexToolchain/ETVirtualMachine/E64Core.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <string.h>
+
+static void __E64SysCfgPersistRegister(__E64SysCfg sysCfg,
+                                       UInt64 offset,
+                                       UInt64 value)
+{
+    if(sysCfg->persistentHandle == NULL)
+    {
+        return;
+    }
+
+    int fd = EFFileHandleGetFileDescriptor(sysCfg->persistentHandle);
+    UInt64 raw = EFEndianHostToLE64(value);
+    if(pwrite(fd, &raw, sizeof(raw), (off_t)offset) != sizeof(raw))
+    {
+        fprintf(stderr, "emex64vm: SysCfg persistence failed\n");
+    }
+}
+
+static Boolean __E64SysCfgRestoreRegister(int fd,
+                                          UInt64 offset,
+                                          UInt64 *value)
+{
+    UInt64 raw;
+    ssize_t result = pread(fd, &raw, sizeof(raw), (off_t)offset);
+
+    if(result == 0)
+    {
+        raw = EFEndianHostToLE64(*value);
+        return pwrite(fd, &raw, sizeof(raw), (off_t)offset) == sizeof(raw);
+    }
+
+    if(result != sizeof(raw))
+    {
+        return false;
+    }
+
+    *value = EFEndianLEToHost64(raw);
+    return true;
+}
 
 static UInt64 __E64SysCfgMMIORead(E64CoreRef core,
                                   void *device,
@@ -115,48 +157,57 @@ static void __E64SysCfgMMIOWrite(E64CoreRef core,
         /* writable config */
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_LOCK:
             sysCfg->wcfg.locked = (value != 0);
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_SRNM:
         case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_SRNM + 8):
             sysCfg->wcfg.serialNumber[(offset - (EMEX64_SYSCFG_WCFG_REG_SRNM + EMEX64_PAGE_SIZE)) / 8] = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_OBSN:
         case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 8):
         case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 16):
         case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 24):
             sysCfg->wcfg.openBoardSerialNumber[(offset - (EMEX64_SYSCFG_WCFG_REG_OBSN + EMEX64_PAGE_SIZE)) / 8] = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_MODL:
         case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_MODL + 8):
             sysCfg->wcfg.hardwareModel[(offset - (EMEX64_SYSCFG_WCFG_REG_MODL + EMEX64_PAGE_SIZE)) / 8] = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_REGN:
             sysCfg->wcfg.regionCode = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_BREV:
             sysCfg->wcfg.openBoardRevision = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_WMAC:
             sysCfg->wcfg.wirelessMac = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_BMAC:
             sysCfg->wcfg.bluetoothMac = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_EMAC:
             sysCfg->wcfg.ethernetMac = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_DCLR:
             sysCfg->wcfg.bezelColor = value;
-            return;
+            break;
         case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_CSRL:
         case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_CSRL + 8):
             sysCfg->wcfg.componentSerials[(offset - (EMEX64_SYSCFG_WCFG_REG_CSRL + EMEX64_PAGE_SIZE)) / 8] = value;
-            return;
+            break;
 
         /* neither */
         default:
             return;
     }
+
+    /* commiting the written configuration */
+    __E64SysCfgPersistRegister(sysCfg, offset, __E64SysCfgMMIORead(core, sysCfg, offset, 8));
+}
+
+static void __E64SysCfgDeinit(EFObjectRef ref)
+{
+    __E64SysCfg sysCfg = (__E64SysCfg)ref;
+    EFReleaseTry(sysCfg->persistentHandle);
 }
 
 static EFClassDefinitionV4 E64SysCfgClass = {
@@ -166,7 +217,7 @@ static EFClassDefinitionV4 E64SysCfgClass = {
         .name = EFSTR_FILESCOPE("E64SysCfg"),
     },
     .init = NULL,
-    .deinit = NULL,
+    .deinit = __E64SysCfgDeinit,
     .equal = NULL,
     .hash = NULL,
     .copyDescription = NULL,
@@ -185,10 +236,11 @@ EFTypeID E64SysCfgGetTypeID(void)
     return E64SysCfgClass.header.typeID;
 }
 
-E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef)
+E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef,
+                             ETPersistentStoreRef persistentStore)
 {
-    __E64SysCfg sysCfg = (__E64SysCfg)EFObjectCreate(allocatorRef, E64SysCfgGetTypeID(), (EFIndex)sizeof(struct __E64SysCfg));
-    if(sysCfg == NULL)
+    EFAUTOREL __E64SysCfg sysCfg = (__E64SysCfg)EFObjectCreate(allocatorRef, E64SysCfgGetTypeID(), (EFIndex)sizeof(struct __E64SysCfg));
+    if(sysCfg == NULL || persistentStore == NULL)
     {
         return NULL;
     }
@@ -203,7 +255,33 @@ E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef)
     sysCfg->rcfg.securityDomain = EMEX64_SYSCFG_SDOM_DEFAULT;
     sysCfg->rcfg.chipRevision = EMEX64_SYSCFG_CPRV_DEFAULT;
 
-    return (E64SysCfgRef)sysCfg;
+    EFAUTOREL EFFileRef file = ETPersistentStoreCreateFileForName(persistentStore, EFSTR("syscfg"));
+    if(file == NULL)
+    {
+        return NULL;
+    }
+
+    EFAUTOREL EFFileHandleRef handle = EFFileCopyFileHandle(allocatorRef, file);
+    if(handle == NULL)
+    {
+        return NULL;
+    }
+
+    int fd = EFFileHandleGetFileDescriptor(handle);
+
+    for(UInt64 offset = EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_SRNM; offset <= EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_CSRL + 8; offset += 8)
+    {
+        UInt64 value = 0;
+        if(!__E64SysCfgRestoreRegister(fd, offset, &value))
+        {
+            return NULL;
+        }
+        __E64SysCfgMMIOWrite(NULL, sysCfg, offset, value, 8);
+    }
+
+    sysCfg->persistentHandle = EFAUTOTRANSFER(handle);
+
+    return (E64SysCfgRef)EFAUTOTRANSFER(sysCfg);
 }
 
 void __E64SysCfgReset(E64SysCfgRef sysCfgRef)

@@ -23,6 +23,7 @@
 #define E64SYSCFG_H
 
 #include <EmexFoundation/EmexFoundation.h>
+#include <EmexToolchain/Support/ETPersistentStore.h>
 #include <EmexToolchain/ETVirtualMachine/device/base.h>
 #include <EmexToolchain/ETVirtualMachine/E64MMIOBus.h>
 #ifdef ET_PRIVATE
@@ -75,7 +76,7 @@ typedef struct __E64SysCfg *E64SysCfgRef;
 
 EFTypeID E64SysCfgGetTypeID(void);
 
-E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef);
+E64SysCfgRef E64SysCfgCreate(EFAllocatorRef allocatorRef, ETPersistentStoreRef persistentStore);
 
 /* fuck, the darwin DNA actually says this shall be E64SysCfgCreateMMIORegion */
 E64MMIORegionRef E64SysCfgCopyMMIORegion(EFAllocatorRef allocatorRef, E64SysCfgRef sysCfgRef);
