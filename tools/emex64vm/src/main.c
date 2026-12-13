@@ -265,6 +265,7 @@ static char *emex64vm_bootrom_resolve(void)
 SInt32 main(SInt32 argc, char *argv[])
 {
     const char *firmware_image_path = NULL;
+    const char *persistent_store_path = NULL;
 
     E64MachineOptions machineOptions = E64MachineOptionsDefault;
     E64MachineSupport machineSupport = E64MachineSupportCurrent;
@@ -290,6 +291,9 @@ SInt32 main(SInt32 argc, char *argv[])
              * fprintf(stderr, "  --seprom <image path>  Sets the SEP MaskROM image path that will be loaded and\n");
              * fprintf(stderr, "                         executed by the Secure Enclave Processor(SEP).\n");
              */
+            fprintf(stderr, "  --persistent-store <path>\n");
+            fprintf(stderr, "                         Directory for persistent MMIO device state.\n");
+            fprintf(stderr, "                         If omitted, device state is kept in memory.\n");
             fprintf(stderr, "  -m:[kb|mb|gb] <size>   Providing memory size, this size will later be allocated\n");
             fprintf(stderr, "                         for the machine.\n");
             fprintf(stderr, "  --sata <image path>    Attaches a disk image to the next free port of the SATA\n");
@@ -602,6 +606,10 @@ SInt32 main(SInt32 argc, char *argv[])
                 return 1;
             }
         }
+        else if(strcmp(argv[i], "--persistent-store") == 0 && i + 1 < argc)
+        {
+            persistent_store_path = argv[++i];
+        }
         else
         {
             diag_error(NULL, "unknown option '%s'", argv[i]);
@@ -667,6 +675,26 @@ SInt32 main(SInt32 argc, char *argv[])
         machineOptions.nvramPath = nvram_path;
     }
 
+    EFAUTOREL EFStringRef persistentStorePath = NULL;
+    if(persistent_store_path != NULL)
+    {
+        persistentStorePath = EFStringCreateWithCString(kEFAllocatorDefault, persistent_store_path, kEFStringEncodingUTF8);
+        if(persistentStorePath == NULL)
+        {
+            diag_error(NULL, "failed to create persistent store path");
+            return 1;
+        }
+    }
+
+    EFAUTOREL ETPersistentStoreRef persistentStore = ETPersistentStoreCreateAtPath(kEFAllocatorDefault, persistentStorePath);
+    if(persistentStore == NULL)
+    {
+        diag_error(NULL, "failed to create persistent store");
+        return 1;
+    }
+
+    machineOptions.persistentStore = persistentStore;
+
     /* creating new emex64 virtual machine instance */
     EFAUTOREL E64MachineRef machine = E64MachineCreateWithOptions(kEFAllocatorDefault, machineOptions);
     if(machine == NULL)
@@ -683,14 +711,6 @@ SInt32 main(SInt32 argc, char *argv[])
         return 1;
     }
 
-    /* loading firmware from file */
-    E64MemoryRef memory = E64MachineGetMemory(machine);
-    if(memory == NULL)
-    {
-        diag_error(NULL, "failed to aquire memory from machine");
-        return 1;
-    }
-
     /* setting syscfg type of shit */
     E64MMIORegionRef sysCfgRegion = E64MMIOBusGetRegionForAddress(mmioBus, EMEX64_SYSCFG_BASE);
     if(sysCfgRegion != NULL)
@@ -700,6 +720,14 @@ SInt32 main(SInt32 argc, char *argv[])
         {
             E64SysCfgSetExclusiveChipIdentifier(sysCfg, machineOptions.ecid);
         }
+    }
+
+    /* loading firmware from file */
+    E64MemoryRef memory = E64MachineGetMemory(machine);
+    if(memory == NULL)
+    {
+        diag_error(NULL, "failed to aquire memory from machine");
+        return 1;
     }
 
     if(firmware_image_path != NULL)
