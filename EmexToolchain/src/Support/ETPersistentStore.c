@@ -22,6 +22,11 @@
 #include <pthread.h>
 #include <EmexToolchain/Support/ETPersistentStore.h>
 
+typedef struct __EFPersistentStore {
+    EFObject header;
+    EFStringRef path;
+} *__EFPersistentStore;
+
 static EFClassDefinitionV4 ETPersistentStoreClass = {
     .header = {
         .version = 4,
@@ -48,13 +53,18 @@ EFTypeID __ETPersistentStoreGetTypeID(void)
     return ETPersistentStoreClass.header.typeID;
 }
 
-EFPersistentStoreRef EFPersistentStoreCreateAtPath(EFAllocatorRef allocator,
+EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
                                                    EFStringRef path)
 {
     return NULL;
 }
 
-EFPersistentStoreRef EFPersistentStoreCreateInMemory(EFAllocatorRef allocator)
+EFPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator)
+{
+    return NULL;
+}
+
+EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store)
 {
     return NULL;
 }

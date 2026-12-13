@@ -28,7 +28,9 @@ typedef struct __EFPersistentStore *EFPersistentStoreRef;
 
 EFTypeID ETPersistenStoreGetTypeID();
 
-EFPersistentStoreRef EFPersistentStoreCreateAtPath(EFAllocatorRef allocator, EFStringRef path);
-EFPersistentStoreRef EFPersistentStoreCreateInMemory(EFAllocatorRef allocator);
+EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator, EFStringRef path);
+EFPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator);
+
+EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store);
 
 #endif /* ETPERSISTENTSTORE_H */
