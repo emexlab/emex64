@@ -106,6 +106,12 @@ typedef struct __EFPersistentStore {
     EFStringRef path;
 } *__EFPersistentStore;
 
+static void __ETPersistentStoreDeinit(EFObjectRef ref)
+{
+    __EFPersistentStore store = (__EFPersistentStore)ref;
+    EFReleaseTry(store->path);
+}
+
 static EFClassDefinitionV4 ETPersistentStoreClass = {
     .header = {
         .version = 4,
@@ -113,7 +119,7 @@ static EFClassDefinitionV4 ETPersistentStoreClass = {
         .name = EFSTR_FILESCOPE("ETPersistentStore"),
     },
     .init = NULL,
-    .deinit = NULL,
+    .deinit = __ETPersistentStoreDeinit,
     .equal = NULL,
     .hash = NULL,
     .copyDescription = NULL,
