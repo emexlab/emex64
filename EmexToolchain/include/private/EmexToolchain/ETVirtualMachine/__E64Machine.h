@@ -41,6 +41,7 @@
 #include <EmexToolchain/ETVirtualMachine/device/board/pcie/sb16.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/udc.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
+#include <EmexToolchain/Support/ETPersistentStore.h>
 
 #define E64_MACHINE_MAX_CORES 16
 
@@ -84,6 +85,8 @@ typedef struct __E64Machine {
     emex64_udc_t *udc;
     struct emex64_nvram *nvram;
     Boolean embedded;
+
+    ETPersistentStoreRef persistentStore;
 
     /* the host of this virtual machine */
     E64MachineHost host;

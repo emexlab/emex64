@@ -24,13 +24,13 @@
 
 #include <EmexFoundation/EmexFoundation.h>
 
-typedef struct __EFPersistentStore *EFPersistentStoreRef;
+typedef struct __ETPersistentStore *ETPersistentStoreRef;
 
 EFTypeID ETPersistentStoreGetTypeID();
 
-EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator, EFStringRef path);
-EFPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator);
+ETPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator, EFStringRef path);
+ETPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator);
 
-EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store, EFStringRef name);
+EFFileRef ETPersistenStoreCreateFileForName(ETPersistentStoreRef store, EFStringRef name);
 
 #endif /* ETPERSISTENTSTORE_H */

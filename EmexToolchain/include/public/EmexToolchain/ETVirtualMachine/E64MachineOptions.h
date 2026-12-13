@@ -23,6 +23,7 @@
 #define E64MACHINEOPTIONS_H
 
 #include <EmexFoundation/EmexFoundation.h>
+#include <EmexToolchain/Support/ETPersistentStore.h>
 
 #define E64_MACHINE_MAX_SATA_DISKS      8
 #define E64_MACHINE_MAX_USB_DISKS       8
@@ -90,6 +91,7 @@ typedef struct {
     E64PeripheralMode mousePeripheralMode;
     const E64MachineHost *host;
     const char *nvramPath;
+    ETPersistentStoreRef persistentStore;
 } E64MachineOptions;
 
 extern E64MachineSupport E64MachineSupportCurrent;

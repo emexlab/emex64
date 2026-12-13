@@ -54,6 +54,7 @@ static void __E64MachineDeinit(EFObjectRef machineRef)
     pthread_mutex_destroy(&machine->mmioLock);
     pthread_mutex_destroy(&machine->resetLock);
     pthread_cond_destroy(&machine->resetCond);
+    EFReleaseTry(machine->persistentStore);
     EFReleaseTry(machine->memory);
     EFReleaseTry(machine->mmioBus);
     EFReleaseTry(machine->interruptController);
@@ -154,6 +155,20 @@ E64MachineRef E64MachineCreateWithOptions(EFAllocatorRef allocatorRef,
     if(machine == NULL)
     {
         return NULL;
+    }
+
+    if(options.persistentStore != NULL)
+    {
+        machine->persistentStore = EFRetain(options.persistentStore);
+        if(machine->persistentStore == NULL)
+        {
+            goto create_persistent_store;
+        }
+    }
+    else
+create_persistent_store:
+    {
+        machine->persistentStore = ETPersistentStoreCreateInMemory(allocatorRef);
     }
 
     machine->ecid = options.ecid;

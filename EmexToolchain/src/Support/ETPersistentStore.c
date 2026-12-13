@@ -101,14 +101,14 @@ fail:
     }
 }
 
-typedef struct __EFPersistentStore {
+typedef struct __ETPersistentStore {
     EFObject header;
     EFStringRef path;
-} *__EFPersistentStore;
+} *__ETPersistentStore;
 
 static void __ETPersistentStoreDeinit(EFObjectRef ref)
 {
-    __EFPersistentStore store = (__EFPersistentStore)ref;
+    __ETPersistentStore store = (__ETPersistentStore)ref;
     EFReleaseTry(store->path);
 }
 
@@ -138,7 +138,7 @@ EFTypeID ETPersistentStoreGetTypeID(void)
     return ETPersistentStoreClass.header.typeID;
 }
 
-EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
+ETPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
                                                    EFStringRef path)
 {
     if(path == NULL)
@@ -151,7 +151,7 @@ EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
         goto fail_safe;
     }
 
-    __EFPersistentStore persistentStore = EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __EFPersistentStore));
+    __ETPersistentStore persistentStore = EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __ETPersistentStore));
     if(persistentStore == NULL)
     {
         /* out of memory this time x3 */
@@ -166,22 +166,22 @@ EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
         return NULL;
     }
 
-    return (EFPersistentStoreRef)persistentStore;
+    return (ETPersistentStoreRef)persistentStore;
 
 fail_safe:
     /* some would have expected I would return NULL lmfao */
     return ETPersistentStoreCreateInMemory(allocator);
 }
 
-EFPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator)
+ETPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator)
 {
-    return (EFPersistentStoreRef)EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __EFPersistentStore));
+    return (ETPersistentStoreRef)EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __ETPersistentStore));
 }
 
-EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store,
+EFFileRef ETPersistenStoreCreateFileForName(ETPersistentStoreRef store,
                                             EFStringRef name)
 {
-    __EFPersistentStore persistentStore = (__EFPersistentStore)store;
+    __ETPersistentStore persistentStore = (__ETPersistentStore)store;
     if(persistentStore == NULL)
     {
         return NULL;
