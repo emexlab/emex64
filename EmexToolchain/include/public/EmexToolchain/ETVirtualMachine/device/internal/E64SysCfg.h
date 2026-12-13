@@ -35,6 +35,9 @@
 #define EMEX64_SYSCFG_RCFG_REG_BDID     0x18
 #define EMEX64_SYSCFG_RCFG_REG_CPRO     0x20
 #define EMEX64_SYSCFG_RCFG_REG_CSEC     0x28
+#define EMEX64_SYSCFG_RCFG_REG_CEPO     0x30
+#define EMEX64_SYSCFG_RCFG_REG_SDOM     0x38
+#define EMEX64_SYSCFG_RCFG_REG_CPRV     0x40
 
 /* WCFG (Writable Configuration) */
 #define EMEX64_SYSCFG_WCFG_REG_LOCK     0x00
@@ -48,5 +51,9 @@
 #define EMEX64_SYSCFG_WCFG_REG_EMAC     0x68
 #define EMEX64_SYSCFG_WCFG_REG_DCLR     0x70
 #define EMEX64_SYSCFG_WCFG_REG_CSRL     0x78
+
+#define EMEX64_SYSCFG_MVER              0x00    /* this is version 0 obviously */
+
+typedef struct __E64SysCfg *E64SysCfgRef;
 
 #endif /* E64SYSCFG_H */
