@@ -39,6 +39,7 @@ static UInt64 __E64SysCfgMMIORead(E64CoreRef core,
      */
     switch(offset)
     {
+        /* read-only config */
         case EMEX64_SYSCFG_RCFG_REG_MVER:
             return 0;   /* this is the VM's info */
         case EMEX64_SYSCFG_RCFG_REG_ECID:
@@ -57,47 +58,38 @@ static UInt64 __E64SysCfgMMIORead(E64CoreRef core,
             return sysCfg->rcfg.securityDomain;
         case EMEX64_SYSCFG_RCFG_REG_CPRV:
             return sysCfg->rcfg.chipRevision;
-        default:
-            break;
-    }
 
-    /*
-     * will bring the offset hopefully down
-     * to writable configuration.
-     */
-    offset -= EMEX64_PAGE_SIZE;
-
-    /* and a shit ton of other math */
-    switch(offset)
-    {
-        case EMEX64_SYSCFG_WCFG_REG_LOCK:
+        /* writable config */
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_LOCK:
             return sysCfg->wcfg.locked;
-        case EMEX64_SYSCFG_WCFG_REG_SRNM:
-        case (EMEX64_SYSCFG_WCFG_REG_SRNM + 8):
-            return sysCfg->wcfg.serialNumber[(offset - EMEX64_SYSCFG_WCFG_REG_SRNM) / 8];
-        case EMEX64_SYSCFG_WCFG_REG_OBSN:
-        case (EMEX64_SYSCFG_WCFG_REG_OBSN + 8):
-        case (EMEX64_SYSCFG_WCFG_REG_OBSN + 16):
-        case (EMEX64_SYSCFG_WCFG_REG_OBSN + 24):
-            return sysCfg->wcfg.openBoardSerialNumber[(offset - EMEX64_SYSCFG_WCFG_REG_OBSN) / 8];
-        case EMEX64_SYSCFG_WCFG_REG_MODL:
-        case (EMEX64_SYSCFG_WCFG_REG_MODL + 8):
-            return sysCfg->wcfg.hardwareModel[(offset - EMEX64_SYSCFG_WCFG_REG_MODL) / 8];
-        case EMEX64_SYSCFG_WCFG_REG_REGN:
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_SRNM:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_SRNM + 8):
+            return sysCfg->wcfg.serialNumber[(offset - (EMEX64_SYSCFG_WCFG_REG_SRNM - EMEX64_PAGE_SIZE)) / 8];
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_OBSN:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 8):
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 16):
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_OBSN + 24):
+            return sysCfg->wcfg.openBoardSerialNumber[(offset - (EMEX64_SYSCFG_WCFG_REG_OBSN - EMEX64_PAGE_SIZE)) / 8];
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_MODL:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_MODL + 8):
+            return sysCfg->wcfg.hardwareModel[(offset - (EMEX64_SYSCFG_WCFG_REG_MODL - EMEX64_PAGE_SIZE)) / 8];
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_REGN:
             return sysCfg->wcfg.regionCode;
-        case EMEX64_SYSCFG_WCFG_REG_BREV:
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_BREV:
             return sysCfg->wcfg.openBoardRevision;
-        case EMEX64_SYSCFG_WCFG_REG_WMAC:
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_WMAC:
             return sysCfg->wcfg.wirelessMac;
-        case EMEX64_SYSCFG_WCFG_REG_BMAC:
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_BMAC:
             return sysCfg->wcfg.bluetoothMac;
-        case EMEX64_SYSCFG_WCFG_REG_EMAC:
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_EMAC:
             return sysCfg->wcfg.ethernetMac;
-        case EMEX64_SYSCFG_WCFG_REG_DCLR:
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_DCLR:
             return sysCfg->wcfg.bezelColor;
-        case EMEX64_SYSCFG_WCFG_REG_CSRL:
-        case (EMEX64_SYSCFG_WCFG_REG_CSRL + 8):
-            return sysCfg->wcfg.componentSerials[(offset - EMEX64_SYSCFG_WCFG_REG_CSRL) / 8];
+        case EMEX64_PAGE_SIZE + EMEX64_SYSCFG_WCFG_REG_CSRL:
+        case EMEX64_PAGE_SIZE + (EMEX64_SYSCFG_WCFG_REG_CSRL + 8):
+            return sysCfg->wcfg.componentSerials[(offset - (EMEX64_SYSCFG_WCFG_REG_CSRL - EMEX64_PAGE_SIZE)) / 8];
+
+        /* neither */
         default:
             return 0;
     }
