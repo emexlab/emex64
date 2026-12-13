@@ -140,7 +140,7 @@ EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
         goto fail_safe;
     }
 
-    if(mkdir_p(EFStringGetCStringPtr(path, kEFStringEncodingUTF8), 0660) != 0)
+    if(mkdir_p(EFStringGetCStringPtr(path, kEFStringEncodingUTF8), 0770) != 0)
     {
         goto fail_safe;
     }
