@@ -90,7 +90,6 @@ typedef struct {
     E64PeripheralMode keyboardPeripheralMode;
     E64PeripheralMode mousePeripheralMode;
     const E64MachineHost *host;
-    const char *nvramPath;
     ETPersistentStoreRef persistentStore;
 } E64MachineOptions;
 

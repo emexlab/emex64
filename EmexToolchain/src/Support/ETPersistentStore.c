@@ -178,8 +178,8 @@ ETPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator)
     return (ETPersistentStoreRef)EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __ETPersistentStore));
 }
 
-EFFileRef ETPersistenStoreCreateFileForName(ETPersistentStoreRef store,
-                                            EFStringRef name)
+EFFileRef ETPersistentStoreCreateFileForName(ETPersistentStoreRef store,
+                                             EFStringRef name)
 {
     __ETPersistentStore persistentStore = (__ETPersistentStore)store;
     if(persistentStore == NULL)
@@ -190,7 +190,8 @@ EFFileRef ETPersistenStoreCreateFileForName(ETPersistentStoreRef store,
     EFAllocatorRef allocator = EFGetAllocator(store);
     if(persistentStore->path == NULL)
     {
-        return EFFileCreateUnsavedWithString(allocator, EFFilePolicyInNoCreate, NULL, EFSTR(""));
+        EFAUTOREL EFURLRef fakeURL = EFURLCreateWithString(allocator, EFSTR("/IMAGINATION"));
+        return EFFileCreateUnsavedWithString(allocator, EFFilePolicyInNoCreate, fakeURL, EFSTR(""));
     }
 
     EFAUTOREL EFURLRef url = EFURLCreateWithString(allocator, persistentStore->path);

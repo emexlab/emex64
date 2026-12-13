@@ -31,6 +31,6 @@ EFTypeID ETPersistentStoreGetTypeID();
 ETPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator, EFStringRef path);
 ETPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator);
 
-EFFileRef ETPersistenStoreCreateFileForName(ETPersistentStoreRef store, EFStringRef name);
+EFFileRef ETPersistentStoreCreateFileForName(ETPersistentStoreRef store, EFStringRef name);
 
 #endif /* ETPERSISTENTSTORE_H */

@@ -23,6 +23,7 @@
 #define EMEX64VM_DEVICE_RTC_H
 
 #include <EmexFoundation/EmexFoundation.h>
+#include <EmexToolchain/Support/ETPersistentStore.h>
 #include <EmexToolchain/ETVirtualMachine/device/base.h>
 
 #define EMEX64_RTC_SIZE                 0x38
@@ -62,7 +63,7 @@ typedef struct __E64Core *E64CoreRef;
 
 UInt64 emex64_rtc_read(E64CoreRef core, void *device, UInt64 offset, EFSize size);
 
-emex64_nvram_t *emex64_nvram_alloc(const char *path);
+emex64_nvram_t *emex64_nvram_alloc(ETPersistentStoreRef persistentStore);
 void emex64_nvram_dealloc(emex64_nvram_t *nvram);
 UInt64 emex64_nvram_read(E64CoreRef core, void *device, UInt64 offset, EFSize size);
 void emex64_nvram_write(E64CoreRef core, void *device, UInt64 offset, UInt64 value, EFSize size);

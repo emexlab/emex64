@@ -307,8 +307,6 @@ SInt32 main(SInt32 argc, char *argv[])
             fprintf(stderr, "                         next free port of the USB host controller on PCIe\n");
             fprintf(stderr, "                         (up to %d drives).\n", E64_MACHINE_MAX_USB_DISKS);
             fprintf(stderr, "  --usb:ro <image path>  Same as --usb, but the drive is write protected.\n");
-            fprintf(stderr, "  --nvram <file path>    Keeps the NVRAM (the firmware's settings) in this file\n");
-            fprintf(stderr, "                         (default: the firmware image path + .nvram).\n");
             fprintf(stderr, "  --sound [on|off]       The sound card, a Sound Blaster 16 on PCIe (default: on).\n");
             fprintf(stderr, "  --sound:wav <file>     What the sound card plays goes into this WAV file\n");
             fprintf(stderr, "                         instead of the host's sound output.\n");
@@ -350,10 +348,6 @@ SInt32 main(SInt32 argc, char *argv[])
                 diag_error(NULL, "illegal value type used\n", argv[i]);
                 return 1;
             }
-        }
-        else if(strcmp(argv[i], "--nvram") == 0 && i + 1 < argc)
-        {
-            machineOptions.nvramPath = argv[++i];
         }
         else if((strcmp(argv[i], "-f") == 0 && i + 1 < argc) ||
                 (strcmp(argv[i], "--bootrom") == 0 && i + 1 < argc))
@@ -635,44 +629,6 @@ SInt32 main(SInt32 argc, char *argv[])
             return 1;
         }
         firmware_image_path = default_bootrom_path;
-    }
-
-    char *nvram_path = NULL;
-    if(machineOptions.nvramPath == NULL)
-    {
-        if(default_bootrom_path != NULL)
-        {
-            const char *home = getenv("HOME");
-            if(home == NULL || home[0] == '\0')
-            {
-                diag_error(NULL, "HOME environment variable is not set");
-                free(default_bootrom_path);
-                return 1;
-            }
-            size_t len = strlen(home) + sizeof("/.emex64vm/rom.nvram");
-            nvram_path = malloc(len);
-            if(nvram_path != NULL)
-            {
-                snprintf(nvram_path, len, "%s/.emex64vm/rom.nvram", home);
-            }
-        }
-        else
-        {
-            size_t len = strlen(firmware_image_path) + sizeof(".nvram");
-            nvram_path = malloc(len);
-            if(nvram_path != NULL)
-            {
-                snprintf(nvram_path, len, "%s.nvram", firmware_image_path);
-            }
-        }
-        if(nvram_path == NULL)
-        {
-            diag_error(NULL, "failed to allocate NVRAM path");
-            free(default_bootrom_path);
-            return 1;
-        }
-
-        machineOptions.nvramPath = nvram_path;
     }
 
     EFAUTOREL EFStringRef persistentStorePath = NULL;

@@ -169,6 +169,10 @@ E64MachineRef E64MachineCreateWithOptions(EFAllocatorRef allocatorRef,
 create_persistent_store:
     {
         machine->persistentStore = ETPersistentStoreCreateInMemory(allocatorRef);
+        if(machine->persistentStore == NULL)
+        {
+            return NULL;
+        }
     }
 
     machine->ecid = options.ecid;
@@ -349,7 +353,7 @@ create_persistent_store:
         return NULL;
     }
 
-    machine->nvram = emex64_nvram_alloc(options.nvramPath);
+    machine->nvram = emex64_nvram_alloc(machine->persistentStore);
     if(machine->nvram == NULL)
     {
         return NULL;

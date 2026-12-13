@@ -25,6 +25,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <EmexFoundation/EmexFoundation.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/rtc.h>
 
@@ -203,40 +204,57 @@ static int emex64_nvram_commit_nonce(emex64_nvram_t *nvram)
     return 0;
 }
 
-emex64_nvram_t *emex64_nvram_alloc(const char *path)
+emex64_nvram_t *emex64_nvram_alloc(ETPersistentStoreRef persistentStore)
 {
+    if(persistentStore == NULL)
+    {
+        return NULL;
+    }
+
+    EFAUTOREL EFFileRef file = ETPersistentStoreCreateFileForName(persistentStore, EFSTR("nvram"));
+    if(file == NULL)
+    {
+        return NULL;
+    }
+
+    EFAUTOREL EFFileHandleRef handle = EFFileCopyFileHandle(EFGetAllocator(persistentStore), file);
+    if(handle == NULL)
+    {
+        return NULL;
+    }
+
     emex64_nvram_t *nvram = calloc(1, sizeof(emex64_nvram_t));
     if(nvram == NULL)
     {
         return NULL;
     }
-    nvram->fd = -1;
 
-    if(path != NULL)
+    nvram->fd = dup(EFFileHandleGetFileDescriptor(handle));
+    if(nvram->fd < 0)
     {
-        nvram->fd = open(path, O_RDWR | O_CREAT, 0644);
-        if(nvram->fd < 0)
-        {
-            fprintf(stderr, "emex64vm: cannot open the NVRAM file %s, it is kept in memory only\n", path);
-        }
-        else
-        {
-            /* a new or short file reads as zeros */
-            if(pread(nvram->fd, nvram->data, EMEX64_NVRAM_BYTES, 0) < 0 ||
-               ftruncate(nvram->fd, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES * 2 + 8) != 0)
-            {
-                fprintf(stderr, "emex64vm: cannot use the NVRAM file %s, it is kept in memory only\n", path);
-                close(nvram->fd);
-                nvram->fd = -1;
-            }
-        }
+        goto fail;
     }
 
-    if(nvram->fd >= 0)
+    /* extend the file if needed, without discarding existing data */
+    const off_t requiredSize = EMEX64_GENERATOR_OFFSET + sizeof(UInt64);
+    struct stat status;
+    if(fstat(nvram->fd, &status) != 0)
     {
-        pread(nvram->fd, nvram->nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES);
-        pread(nvram->fd, nvram->boot_nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES);
-        pread(nvram->fd, &(nvram->generator), 8, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES + EMEX64_NONCE_BYTES);
+        goto fail;
+    }
+
+    if(status.st_size < requiredSize && ftruncate(nvram->fd, requiredSize) != 0)
+    {
+        goto fail;
+    }
+
+    /* restore persistent state */
+    if(pread(nvram->fd, nvram->data, EMEX64_NVRAM_BYTES, 0) != EMEX64_NVRAM_BYTES ||
+       pread(nvram->fd, nvram->nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES) != EMEX64_NONCE_BYTES ||
+       pread(nvram->fd, nvram->boot_nonce, EMEX64_NONCE_BYTES, EMEX64_NVRAM_BYTES + EMEX64_NONCE_BYTES) != EMEX64_NONCE_BYTES ||
+       pread(nvram->fd, &nvram->generator, sizeof(nvram->generator), EMEX64_GENERATOR_OFFSET) != sizeof(nvram->generator))
+    {
+        goto fail;
     }
 
     UInt8 empty_nonce[EMEX64_NONCE_BYTES] = {0};
@@ -244,12 +262,16 @@ emex64_nvram_t *emex64_nvram_alloc(const char *path)
     {
         if(emex64_nvram_generate_nonce(nvram) != 0)
         {
-            emex64_nvram_dealloc(nvram);
-            return NULL;
+            goto fail;
         }
     }
 
     return nvram;
+
+fail:
+    fprintf(stderr, "emex64vm: failed to initialize NVRAM\n");
+    emex64_nvram_dealloc(nvram);
+    return NULL;
 }
 
 void emex64_nvram_dealloc(emex64_nvram_t *nvram)
