@@ -19,8 +19,87 @@
  * along with emex64. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
 #include <pthread.h>
 #include <EmexToolchain/Support/ETPersistentStore.h>
+
+static int mkdir_if_needed(const char *path,
+                           mode_t mode)
+{
+    if(mkdir(path, mode) == 0)
+    {
+        return 0;
+    }
+
+    if(errno != EEXIST)
+    {
+        return -1;
+    }
+
+    struct stat st;
+    if(stat(path, &st) != 0)
+    {
+        return -1;
+    }
+
+    if(!S_ISDIR(st.st_mode))
+    {
+        errno = ENOTDIR;
+        return -1;
+    }
+
+    return 0;
+}
+
+int mkdir_p(const char *path,
+            mode_t mode)
+{
+    if(path == NULL || *path == '\0')
+    {
+        errno = EINVAL;
+        return -1;
+    }
+
+    char *buf = strdup(path);
+    if(buf == NULL)
+    {
+        return -1;
+    }
+
+    for(char *p = buf + 1; *p != '\0'; p++)
+    {
+        if(*p != '/')
+        {
+            continue;
+        }
+        *p = '\0';
+        if(mkdir_if_needed(buf, mode) != 0)
+        {
+            goto fail;
+        }
+        *p = '/';
+    }
+
+    if(mkdir_if_needed(buf, mode) != 0)
+    {
+        goto fail;
+    }
+
+    free(buf);
+    return 0;
+
+fail:
+    {
+        int saved_errno = errno;
+        free(buf);
+        errno = saved_errno;
+        return -1;
+    }
+}
 
 typedef struct __EFPersistentStore {
     EFObject header;
@@ -46,7 +125,7 @@ static void __ETPersistentStoreRegisterClass(void)
     EFClassRegister(&ETPersistentStoreClass);
 }
 
-EFTypeID __ETPersistentStoreGetTypeID(void)
+EFTypeID ETPersistentStoreGetTypeID(void)
 {
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, __ETPersistentStoreRegisterClass);
@@ -56,15 +135,69 @@ EFTypeID __ETPersistentStoreGetTypeID(void)
 EFPersistentStoreRef ETPersistentStoreCreateAtPath(EFAllocatorRef allocator,
                                                    EFStringRef path)
 {
-    return NULL;
+    if(path == NULL)
+    {
+        goto fail_safe;
+    }
+
+    if(mkdir_p(EFStringGetCStringPtr(path, kEFStringEncodingUTF8), 0660) != 0)
+    {
+        goto fail_safe;
+    }
+
+    __EFPersistentStore persistentStore = EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __EFPersistentStore));
+    if(persistentStore == NULL)
+    {
+        /* out of memory this time x3 */
+        return NULL;
+    }
+
+    persistentStore->path = EFRetain(path);
+    if(persistentStore->path == NULL)
+    {
+        /* and out of memory again folks */
+        EFRelease(persistentStore);
+        return NULL;
+    }
+
+    return (EFPersistentStoreRef)persistentStore;
+
+fail_safe:
+    /* some would have expected I would return NULL lmfao */
+    return ETPersistentStoreCreateInMemory(allocator);
 }
 
 EFPersistentStoreRef ETPersistentStoreCreateInMemory(EFAllocatorRef allocator)
 {
-    return NULL;
+    return (EFPersistentStoreRef)EFObjectCreate(allocator, ETPersistentStoreGetTypeID(), (EFIndex)sizeof(struct __EFPersistentStore));
 }
 
-EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store)
+EFFileRef ETPersistenStoreCreateFileForName(EFPersistentStoreRef store,
+                                            EFStringRef name)
 {
-    return NULL;
+    __EFPersistentStore persistentStore = (__EFPersistentStore)store;
+    if(persistentStore == NULL)
+    {
+        return NULL;
+    }
+
+    EFAllocatorRef allocator = EFGetAllocator(store);
+    if(persistentStore->path == NULL)
+    {
+        return EFFileCreateUnsavedWithString(allocator, EFFilePolicyInNoCreate, NULL, EFSTR(""));
+    }
+
+    EFAUTOREL EFURLRef url = EFURLCreateWithString(allocator, persistentStore->path);
+    if(url == NULL)
+    {
+        return NULL;
+    }
+
+    EFAUTOREL EFURLRef fullURL = EFURLCreateByAppendingPathComponent(allocator, url, name);
+    if(fullURL)
+    {
+        return NULL;
+    }
+
+    return EFFileCreateWithURL(allocator, EFFilePolicyOutData, fullURL);
 }
