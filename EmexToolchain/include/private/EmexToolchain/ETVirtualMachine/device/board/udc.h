@@ -80,6 +80,7 @@ enum {
     UDC_WIRE_BULK_OUT = 5,
     UDC_WIRE_BULK_IN = 6,
     UDC_WIRE_COMPLETE = 7,
+    UDC_WIRE_CANCEL = 8,
 };
 
 enum {

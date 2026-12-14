@@ -200,12 +200,22 @@ void emex64_udc_receive_wire(emex64_udc_t *u,
             udc_update_irq(u);
             break;
         case UDC_WIRE_SETUP:
+        {
             if(hdr->length >= 8 && payload != NULL)
             {
+                for(UInt32 i = 1; i < UDC_EP_COUNT; i++)
+                {
+                    emex64_udc_ep_t *ep = &u->ep[i];
+
+                    if(ep->host_waiting)
+                    {
+                        ep->host_waiting = false;
+                        ep->pending_seq = 0;
+                    }
+                }
                 memcpy(&u->setup_pkt, payload, 8);
                 u->ep[0].pending_seq = hdr->seq;
                 u->ep[0].host_waiting = true;
-
                 UInt32 data_len = hdr->length - 8;
                 if(data_len > 0 && data_len <= UDC_MAX_PACKET_BUF)
                 {
@@ -218,11 +228,11 @@ void emex64_udc_receive_wire(emex64_udc_t *u,
                     u->ep[0].rx_len = 0;
                     u->ep[0].rx_ready = false;
                 }
-
                 u->irq_stat |= UDC_IRQ_SETUP_PKT;
                 udc_update_irq(u);
             }
             break;
+        }
         case UDC_WIRE_BULK_OUT:
         {
             UInt32 idx = hdr->ep & 0x0F;
@@ -244,9 +254,32 @@ void emex64_udc_receive_wire(emex64_udc_t *u,
             UInt32 idx = hdr->ep & 0x0F;
             if(idx >= 1 && idx < UDC_EP_COUNT)
             {
-                u->ep[idx].pending_seq = hdr->seq;
-                u->ep[idx].host_waiting = true;
+                emex64_udc_ep_t *ep = &u->ep[idx];
+                ep->host_waiting = false;
+                ep->pending_seq = 0;
+                if(!(ep->ctrl & UDC_EP_START) || !(ep->ctrl & UDC_EP_DIR_IN))
+                {
+                    udc_send_wire(u, UDC_WIRE_COMPLETE, hdr->seq, hdr->ep, UDC_WIRE_STAT_NAK, NULL, 0);
+                    break;
+                }
+                ep->pending_seq = hdr->seq;
+                ep->host_waiting = true;
                 udc_complete_ep(u, idx);
+            }
+            break;
+        }
+        case UDC_WIRE_CANCEL:
+        {
+            UInt32 idx = hdr->ep & 0x0F;
+            if(idx >= 1 && idx < UDC_EP_COUNT && (hdr->ep & 0x80))
+            {
+                emex64_udc_ep_t *ep = &u->ep[idx];
+                if(ep->host_waiting && ep->pending_seq == hdr->seq)
+                {
+                    ep->host_waiting = false;
+                    ep->pending_seq = 0;
+                    udc_send_wire(u, UDC_WIRE_COMPLETE, hdr->seq, hdr->ep, UDC_WIRE_STAT_NAK, NULL, 0);
+                }
             }
             break;
         }
