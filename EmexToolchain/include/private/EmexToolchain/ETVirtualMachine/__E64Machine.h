@@ -41,6 +41,7 @@
 #include <EmexToolchain/ETVirtualMachine/device/board/pcie/sb16.h>
 #include <EmexToolchain/ETVirtualMachine/device/board/udc.h>
 #include <EmexToolchain/ETVirtualMachine/device/internal/E64SysCfg.h>
+#include <EmexToolchain/ETVirtualMachine/device/internal/E64LLBF.h>
 #include <EmexToolchain/Support/ETPersistentStore.h>
 
 #define E64_MACHINE_MAX_CORES 16
@@ -69,6 +70,7 @@ typedef struct __E64Machine {
     E64MMIOBusRef mmioBus;
     E64ICRef interruptController;
     E64SysCfgRef systemConfiguration;
+    E64LLBFRef llbFlash;
 
     /* board devices */
     emex64_timer_t *timer;

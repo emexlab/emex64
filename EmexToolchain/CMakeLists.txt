@@ -110,6 +110,7 @@ add_library(EmexToolchain ${LIB_TYPE}
             src/ETVirtualMachine/device/internal/controller/E64IC.c
             src/ETVirtualMachine/device/internal/controller/mem.c
             src/ETVirtualMachine/device/internal/E64SysCfg.c
+            src/ETVirtualMachine/device/internal/E64LLBF.c
             src/ETVirtualMachine/device/internal/timer.c
             src/ETVirtualMachine/device/internal/cpuid.c
             src/ETVirtualMachine/device/internal/controller/apic.c

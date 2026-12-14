@@ -59,6 +59,7 @@ static void __E64MachineDeinit(EFObjectRef machineRef)
     EFReleaseTry(machine->mmioBus);
     EFReleaseTry(machine->interruptController);
     EFReleaseTry(machine->systemConfiguration);
+    EFReleaseTry(machine->llbFlash);
     if(machine->timer != NULL)
     {
         emex64_timer_dealloc(machine->timer);
@@ -378,8 +379,23 @@ create_persistent_store:
     }
 
     machine->systemConfiguration = E64SysCfgCreate(allocatorRef, machine->persistentStore);
-    EFAUTOREL E64MMIORegionRef mmioRegion = E64SysCfgCopyMMIORegion(allocatorRef, machine->systemConfiguration);
-    if(!E64MMIOBusRegisterRegion(machine->mmioBus, mmioRegion))
+    EFAUTOREL E64MMIORegionRef systemConfigurationMmioRegion = E64SysCfgCopyMMIORegion(allocatorRef, machine->systemConfiguration);
+    if(!E64MMIOBusRegisterRegion(machine->mmioBus, systemConfigurationMmioRegion))
+    {
+        return NULL;
+    }
+
+    machine->llbFlash = E64LLBFCreate(allocatorRef, machine->persistentStore);
+
+    void *sram = E64MemoryMapPhysical(machine->memory, 0x40000, 0x3C0000, true);
+    if(sram == NULL || !E64LLBFSetDMARange(machine->llbFlash, sram, 0x40000, 0x3C0000))
+    {
+        fprintf(stderr, "emex64vm: LLBF SRAM mapping failed\n");
+        return NULL;
+    }
+
+    EFAUTOREL E64MMIORegionRef llbfMMIORegion = E64LLBFCopyMMIORegion(allocatorRef, machine->llbFlash);
+    if(!E64MMIOBusRegisterRegion(machine->mmioBus, llbfMMIORegion))
     {
         return NULL;
     }
